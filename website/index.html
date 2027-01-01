@@ -1,0 +1,1281 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Your private AI engineering team. Run Claude Code, Codex, OpenCode, Pi, Grok, Antigravity, Kimi and Amp side by side in Termexo, with Global AI Work Center, project memory, MCP, Issue delivery, and mobile host queue."
+    />
+    <meta name="theme-color" content="#101c17" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Termexo — Your private AI engineering team" />
+    <meta
+      property="og:description"
+      content="One developer, multiple AI agents, shipping continuously from anywhere. Triage 8 coding CLIs in one Global Work Center, keep cross-agent project memory, track GitHub Issues to beta drafts, or queue checks from your phone."
+    />
+    <meta property="og:image" content="https://www.termexo.com/assets/workspace-tour.webp?v=a5eb0252689e" />
+    <meta property="og:url" content="https://www.termexo.com/" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Termexo — Your private AI engineering team" />
+    <meta
+      name="twitter:description"
+      content="One developer, multiple AI agents, shipping continuously from anywhere. Triage 8 coding CLIs in one Global Work Center, keep cross-agent project memory, track GitHub Issues to beta drafts, or queue checks from your phone."
+    />
+    <meta name="twitter:image" content="https://www.termexo.com/assets/workspace-tour.webp?v=a5eb0252689e" />
+    <meta property="og:site_name" content="Termexo" />
+    <meta
+      property="og:image:alt"
+      content="Termexo workbench showing coding agent terminals on a sample project"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Termexo",
+        "url": "https://www.termexo.com/",
+        "description": "Your private AI engineering team — a local-first Windows, macOS and Linux workbench for Claude Code, Codex, OpenCode, Pi Agent, Grok Build, Antigravity, Kimi Code CLI and Amp CLI, with Global AI Work Center, cross-agent project memory, local MCP control, GitHub Issue delivery drafts, Termexo Server mobile host queue, and portable workflow templates.",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Windows 10/11 x64, macOS 12+ (Apple Silicon and Intel), Linux x64 and ARM64 (glibc)",
+        "license": "https://github.com/gemron/Termexo/blob/main/LICENSE",
+        "downloadUrl": "https://github.com/gemron/Termexo/releases/latest",
+        "sameAs": ["https://github.com/gemron/Termexo", "https://www.npmjs.com/package/termexo"],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "screenshot": "https://www.termexo.com/assets/workspace-tour.webp"
+      }
+    </script>
+    <title>Termexo — Your private AI engineering team</title>
+    <link rel="canonical" href="https://www.termexo.com/" />
+    <link rel="icon" href="assets/termexo-mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="assets/workspace-tour.webp?v=a5eb0252689e" as="image" fetchpriority="high" />
+    <link rel="stylesheet" href="home.css?v=82da3b7a3687" />
+    <link rel="stylesheet" href="workshop.css?v=0d76ffe5fbe6" />
+    <link rel="stylesheet" href="install.css?v=379112a033b9" />
+    <noscript
+      ><style>
+        .header-actions,
+        [data-motion-toggle],
+        .mcp-demo-actions,
+        .mcp-demo-steps,
+        .fleet-tabs,
+        [data-copy-command] {
+          display: none;
+        }
+        @media (max-width: 870px) {
+          .site-header {
+            position: static;
+          }
+          .header-inner {
+            height: auto;
+            flex-wrap: wrap;
+            padding-block: 12px;
+          }
+          .nav-links {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+          }
+        }
+      </style></noscript
+    >
+    <script src="app.js?v=3ba4487f3db8" defer></script>
+    <script src="signals.js?v=c7f80aba90ca" defer></script>
+    <script src="workshop.js?v=da777f3b7999" defer></script>
+    <script src="install.js?v=5936e467ac42" defer></script>
+    <script src="analytics.js" defer></script>
+  </head>
+  <body class="home-page">
+    <a class="skip-link" href="#main" data-i18n="skip">Skip to content</a>
+    <header class="site-header" data-header>
+      <div class="shell header-inner">
+        <a class="brand" href="#top" aria-label="Termexo"
+          ><img src="assets/termexo-mark.svg" alt="" width="32" height="32" />Termexo</a
+        >
+        <nav id="siteNav" class="nav-links" data-nav aria-label="Navigation">
+          <a href="#workbench" data-i18n="navWorkbench">Workbench</a>
+          <a href="#capabilities" data-i18n="navTools">Try it</a>
+          <a href="#handoff-guide" data-i18n="handoffLabel">Session handoff</a>
+          <a href="#ai-control">MCP</a>
+          <a href="#fleet">Fleet</a>
+          <a href="guide.en.html" data-i18n="navGuide">User guide</a>
+        </nav>
+        <div class="header-actions">
+          <div class="language-switch" aria-label="Language / 语言">
+            <button type="button" class="active" data-lang="en">EN</button
+            ><button type="button" data-lang="zh">中文</button>
+          </div>
+          <a class="repo-link" href="https://github.com/gemron/Termexo" target="_blank" rel="noopener" aria-label="Star Termexo on GitHub" data-i18n-aria="repoStarLabel">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+              <path d="m12 2 3.08 6.34 6.92 1-5 4.91 1.18 6.95L12 17.9l-6.18 3.3L7 14.25 2 9.34l6.92-1Z" />
+            </svg>
+            <span data-i18n="repoStar">Star on GitHub</span><span class="repo-short" aria-hidden="true">GitHub</span>
+          </a>
+          <button
+            class="menu-toggle"
+            type="button"
+            data-menu-toggle
+            aria-label="Menu"
+            data-i18n-aria="menuLabel"
+            aria-controls="siteNav"
+            aria-expanded="false"
+          >
+            <span></span><span></span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main id="main">
+      <noscript
+        ><div class="shell static-guide"><a href="guide.html" lang="zh-CN">中文使用指南 ↗</a></div></noscript
+      >
+      <section class="launch-hero" id="top" aria-labelledby="hero-title">
+        <div class="hero-art" aria-hidden="true">
+          <img src="assets/terminal-stack.webp?v=f3c6e1050806" alt="" width="1500" height="1000" />
+        </div>
+        <canvas class="hero-signals" aria-hidden="true"></canvas>
+        <div class="shell hero-inner">
+          <div class="hero-copy">
+            <p class="eyebrow">
+              <i class="signal" aria-hidden="true"></i
+              ><span data-i18n="eyebrow">Local-first · Open source</span>
+            </p>
+            <h1 id="hero-title">
+              <span data-i18n="heroLine1">Your private</span> <em data-i18n="heroLine2">AI engineering team.</em>
+            </h1>
+            <p class="hero-lead" data-i18n="heroLead">
+              One developer, multiple AI agents, shipping continuously from anywhere. Run Claude Code, Codex,
+              Antigravity and five more CLIs side by side with a Global Work Center, project memory, and mobile host queue.
+            </p>
+            <div class="hero-actions">
+              <a class="button primary" href="https://www.termexo.com/demo/"
+                ><span data-i18n="heroDemo">Try the live demo</span> <span aria-hidden="true">↗</span></a
+              >
+              <a class="button border" href="#download"
+                ><span data-i18n="heroDownload">Download Termexo</span> <span aria-hidden="true">↓</span></a
+              >
+            </div>
+            <a class="case-jump" href="#orders"><i aria-hidden="true"></i><span data-i18n="caseJump">Watch the 37 missing orders story</span><time datetime="PT44S">0:44</time></a>
+            <div class="hero-meta">
+              <a
+                class="platform-meta"
+                href="https://github.com/gemron/Termexo/releases/latest"
+                data-i18n-aria="stageMark"
+                aria-label="Windows, macOS and Linux installers on GitHub"
+                >Windows <span>·</span> macOS <span>·</span> Linux ↗</a
+              >
+              <button type="button" data-motion-toggle aria-pressed="false">
+                <span class="motion-icon" aria-hidden="true">Ⅱ</span>
+                <span data-motion-label>Pause motion</span>
+              </button>
+            </div>
+          </div>
+          <section id="workbench" class="tour-layout" aria-label="Product tour" data-i18n-aria="benchLabel">
+            <div
+              id="demo-highlights"
+              class="tour-choices"
+              data-tour-tabs
+              aria-label="Product tour"
+              data-i18n-aria="benchLabel"
+            >
+              <a href="#workbench-demo" id="tour-desk" class="tour-choice" data-tour-tab
+                ><i class="glyph glyph-desk" aria-hidden="true"></i
+                ><span data-i18n="tourdesk">Split view</span></a
+              >
+              <a href="#session-handoff" id="tour-handoff" class="tour-choice" data-tour-tab
+                ><i class="glyph glyph-handoff" aria-hidden="true"></i
+                ><span data-i18n="tourhandoff">Handoff</span></a
+              >
+              <a href="#floating-hud" id="tour-hud" class="tour-choice" data-tour-tab
+                ><i class="glyph glyph-hud" aria-hidden="true"></i
+                ><span data-i18n="tourhud">Floating HUD</span></a
+              >
+            </div>
+            <div class="tour-panels">
+              <figure id="workbench-demo" class="tour-panel" aria-labelledby="tour-desk">
+                <div class="tour-screen">
+                  <video
+                    controls
+                    playsinline
+                    preload="none"
+                    poster="assets/workspace-tour.webp?v=a5eb0252689e"
+                    width="1280"
+                    height="800"
+                    aria-label="Split view"
+                    data-i18n-aria="tourdesk"
+                  >
+                    <source src="assets/workspace-tour.mp4?v=1f57e011bd4f" type="video/mp4" />
+                    <a href="assets/workspace-tour.mp4?v=1f57e011bd4f">MP4</a>
+                  </video>
+                  <button type="button" class="film-start" hidden aria-describedby="tour-desk">
+                    <span class="film-action"
+                      ><i aria-hidden="true"></i><span data-i18n="playFilm">Play</span
+                      ><time datetime="PT16S">0:16</time></span
+                    >
+                  </button>
+                </div>
+                <figcaption>
+                  <span data-i18n="demoCaption"
+                    >Development build · Sample project with recorded local output.</span
+                  >
+                  <a
+                    href="assets/workspace-tour.mp4?v=1f57e011bd4f"
+                    data-i18n-aria="openVideo"
+                    aria-label="Open video in full size"
+                    >MP4 ↗</a
+                  >
+                </figcaption>
+              </figure>
+              <figure id="session-handoff" class="tour-panel" aria-labelledby="tour-handoff">
+                <div class="tour-screen">
+                  <video
+                    controls
+                    playsinline
+                    preload="none"
+                    poster="assets/handoff-tour.webp?v=d6e34663b6e8"
+                    width="992"
+                    height="620"
+                    aria-label="Handoff"
+                    data-i18n-aria="tourhandoff"
+                  >
+                    <source src="assets/handoff-tour.mp4?v=d85443e15d53" type="video/mp4" />
+                    <a href="assets/handoff-tour.mp4?v=d85443e15d53">MP4</a>
+                  </video>
+                  <button type="button" class="film-start" hidden aria-describedby="tour-handoff">
+                    <span class="film-action"
+                      ><i aria-hidden="true"></i><span data-i18n="playFilm">Play</span
+                      ><time datetime="PT10S">0:10</time></span
+                    >
+                  </button>
+                </div>
+                <figcaption>
+                  <span data-i18n="handoffCaption"
+                    >Live handoff · From Claude Code to Codex in the same project.</span
+                  >
+                  <a
+                    href="assets/handoff-tour.mp4?v=d85443e15d53"
+                    data-i18n-aria="openVideo"
+                    aria-label="Open video in full size"
+                    >MP4 ↗</a
+                  >
+                </figcaption>
+              </figure>
+              <figure id="floating-hud" class="tour-panel" aria-labelledby="tour-hud">
+                <div class="tour-screen">
+                  <video
+                    id="floating-hud-promo"
+                    controls
+                    playsinline
+                    preload="none"
+                    poster="assets/floating-hud.webp?v=9eee72758972"
+                    width="720"
+                    height="510"
+                    aria-label="Floating HUD"
+                    data-i18n-aria="tourhud"
+                  >
+                    <source src="assets/floating-hud-tour.mp4?v=fb7ef6976c50" type="video/mp4" />
+                    <a href="assets/floating-hud-tour.mp4?v=fb7ef6976c50">MP4</a>
+                  </video>
+                  <button type="button" class="film-start" hidden aria-describedby="tour-hud">
+                    <span class="film-action"
+                      ><i aria-hidden="true"></i><span data-i18n="playFilm">Play</span
+                      ><time datetime="PT8S">0:08</time></span
+                    >
+                  </button>
+                </div>
+                <figcaption>
+                  <span data-i18n="hudCaption">Floating HUD · Sample notifications and activity.</span>
+                  <a
+                    href="assets/floating-hud-tour.mp4?v=fb7ef6976c50"
+                    data-i18n-aria="openVideo"
+                    aria-label="Open video in full size"
+                    >MP4 ↗</a
+                  >
+                </figcaption>
+              </figure>
+            </div>
+          </section>
+        </div>
+      </section>
+      <section class="agent-strip" aria-label="Supported agents">
+        <div class="shell">
+          <p><span data-i18n="agentStrip">Bring your CLI</span></p>
+          <ul>
+            <li><img src="assets/agent-claude.svg" width="19" height="19" alt="" />Claude Code</li>
+            <li><img src="assets/agent-codex.svg" width="19" height="19" alt="" />Codex CLI</li>
+            <li><img src="assets/agent-opencode.svg" width="19" height="19" alt="" />OpenCode</li>
+            <li><img src="assets/agent-antigravity.svg" width="19" height="19" alt="" />Antigravity</li>
+            <li><img src="assets/agent-pi.svg" width="19" height="19" alt="" />Pi Agent</li>
+            <li><img src="assets/agent-grok.svg" width="19" height="19" alt="" />Grok Build</li>
+            <li><b aria-hidden="true">K</b>Kimi Code CLI</li>
+            <li><b aria-hidden="true">A</b>Amp CLI</li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="capabilities" class="workshop" aria-labelledby="features-title" data-phase="ready">
+        <div class="shell">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow" data-i18n="toolsLabel">Interactive example · Upload retry</p>
+              <h2 id="features-title" data-i18n="toolsTitle">One fix, three views.</h2>
+            </div>
+            <div class="stage-controls" hidden>
+              <p data-i18n="toolsHint">
+                Open the Codex alert, check the patch, then run the tests from the phone.
+              </p>
+              <button type="button" data-stage-replay>
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8" /></svg
+                ><span data-i18n="stageReplay">Reset example</span>
+              </button>
+            </div>
+          </div>
+          <div class="stage-grid">
+            <article id="solutions">
+              <div class="stage-art terminal-art">
+                <button type="button" class="stage-alert" data-show-codex disabled>
+                  <img src="assets/agent-codex.svg" width="22" height="22" alt="" /><b>Codex CLI</b>
+                  <span class="stage-state" data-stage-state>Needs a reply</span>
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 18 18 6M6 6h12v12" />
+                  </svg>
+                </button>
+                <div class="stage-console">
+                  <div
+                    class="stage-switch"
+                    role="group"
+                    aria-label="Example terminals"
+                    data-i18n-aria="stageTabs"
+                  >
+                    <button type="button" aria-pressed="true" data-session="claude" disabled>
+                      <img src="assets/agent-claude.svg" width="17" height="17" alt="" />Claude Code
+                    </button>
+                    <button type="button" aria-pressed="false" data-session="codex" disabled>
+                      <img src="assets/agent-codex.svg" width="17" height="17" alt="" />Codex CLI
+                    </button>
+                  </div>
+                  <div class="stage-log" data-log="claude">
+                    <div class="stage-prompt">
+                      <span data-i18n="stageProblem">Uploads fail on a brief disconnect.</span>
+                    </div>
+                    <div>
+                      <span data-i18n="stageAnswer"
+                        >Updated the retry limit. An upload can now make three attempts.</span
+                      >
+                    </div>
+                    <div class="stage-edit">
+                      <span data-i18n="stageEditing">Edited</span> <b>upload.ts</b> <i>+1</i> <s>−1</s>
+                    </div>
+                  </div>
+                  <div class="stage-log" data-log="codex" hidden>
+                    <div data-i18n="stageQuestion">Run the upload tests now?</div>
+                    <div class="stage-prompt" data-after-send hidden>
+                      <span data-i18n="stageSent">Run the upload tests.</span>
+                    </div>
+                    <div data-after-send hidden><code>$ npm test upload</code></div>
+                    <div class="stage-tests" data-after-send hidden>
+                      <span>upload</span><span>retry</span><span>timeout</span>
+                    </div>
+                  </div>
+                  <div class="stage-status">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 3v13m0 0a3 3 0 1 0 .1 0H6Zm2 0c0-7 10-2 10-9m0 0a2.8 2.8 0 1 0-.1 0H18Z" />
+                    </svg>
+                    fix/upload <span data-i18n="stageConnection">Connected</span>
+                  </div>
+                </div>
+              </div>
+              <div class="stage-text">
+                <h3 data-i18n="solutionsTitle">Jump to the right terminal.</h3>
+                <p data-i18n="projectIntro">
+                  Run several CLIs in one project. Click a floating alert to jump straight to the agent
+                  waiting for you.
+                </p>
+                <a href="guide.en.html#workbench" data-guide-chapter="workbench"
+                  ><span data-i18n="workGuide">Explore workspaces</span> ↗</a
+                >
+              </div>
+            </article>
+            <article id="session-diff">
+              <div class="stage-art patch-art">
+                <div class="stage-revision">
+                  <div class="stage-change">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M6 3v13m0 0a3 3 0 1 0 .1 0H6Zm2 0c0-7 10-2 10-9m0 0a2.8 2.8 0 1 0-.1 0H18Z" />
+                    </svg>
+                    <span data-i18n="stageSide">Session diff</span><small>HEAD</small>
+                  </div>
+                  <div class="stage-tree" aria-hidden="true">
+                    <svg viewBox="0 0 240 92" fill="none">
+                      <path d="M0 61H240" stroke="#b0bfb4" stroke-dasharray="4 4" />
+                      <path
+                        d="M20 61H68Q85 61 99 44T130 27H216"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        pathLength="1"
+                      />
+                      <g stroke="#64937b" fill="#fcfff4" stroke-width="2">
+                        <circle cx="21" cy="61" r="5" />
+                        <circle cx="66" cy="61" r="5" />
+                        <circle cx="149" cy="27" r="5" />
+                      </g>
+                      <circle cx="214" cy="27" r="16" fill="#92c355" opacity=".25" />
+                      <circle cx="214" cy="27" r="7" fill="#426b36" stroke="#fbffde" stroke-width="2" />
+                      <text x="10" y="34">main</text>
+                      <text x="138" y="83">fix/upload</text>
+                    </svg>
+                  </div>
+                  <div class="stage-file">upload.ts <i>+1</i> <s>−1</s></div>
+                  <div id="sample-diff" hidden>
+                    <code>− maxAttempts: <strong>1</strong></code>
+                    <code>+ maxAttempts: <strong>3</strong></code>
+                  </div>
+                  <button
+                    data-diff-toggle
+                    type="button"
+                    aria-expanded="false"
+                    aria-controls="sample-diff"
+                    disabled
+                  >
+                    <span>Review diff</span
+                    ><svg
+                      viewBox="0 0 24 24"
+                      width="16"
+                      height="16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m6 9 6 6 6-6" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="stage-text">
+                <h3 data-i18n="localTitle">Review the patch.</h3>
+                <p data-i18n="localIntro">
+                  Compare files against Git HEAD when the terminal started. Changes made by other tools in the
+                  same worktree show up too.
+                </p>
+                <a href="guide.en.html#tasks" data-guide-chapter="tasks"
+                  ><span data-i18n="gitGuide">How Git compares changes</span> ↗</a
+                >
+              </div>
+            </article>
+            <article id="remote-relay">
+              <div class="stage-art phone-art">
+                <div
+                  class="stage-phone"
+                  role="group"
+                  data-i18n-aria="stageMobileLabel"
+                  aria-label="Remote terminal example"
+                >
+                  <div class="phone-top" aria-hidden="true">
+                    09:41
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="15"
+                      height="15"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 8q9-8 18 0M6 12q6-5 12 0m-9 4q3-3 6 0m-3 4h.1" />
+                    </svg>
+                  </div>
+                  <div class="phone-agent">
+                    <img src="assets/agent-codex.svg" width="17" height="17" alt="" />Codex CLI
+                    <button
+                      role="switch"
+                      data-allow-control
+                      type="button"
+                      aria-checked="true"
+                      aria-label="Allow input in this phone example"
+                      data-i18n-aria="stageControlLabel"
+                      disabled
+                    >
+                      <span>Control</span><i></i>
+                    </button>
+                  </div>
+                  <div class="phone-transcript">
+                    <code>~/studio · fix/upload</code>
+                    <span data-i18n="stageQuestion">Run the upload tests now?</span>
+                    <div class="stage-prompt" data-after-send hidden>
+                      <span data-i18n="stageSent">Run the upload tests.</span>
+                    </div>
+                    <div class="stage-tests" data-after-send hidden>
+                      <span>upload</span><span>retry</span><span>timeout</span>
+                    </div>
+                    <span class="stage-state" data-stage-state>Needs a reply</span>
+                  </div>
+                  <button type="button" data-run-tests disabled>
+                    <span>Run tests</span
+                    ><svg
+                      viewBox="0 0 24 24"
+                      width="17"
+                      height="17"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.7"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M4 12h16m-6-6 6 6-6 6" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="stage-text">
+                <h3 data-i18n="remoteTitle">Reply from your phone.</h3>
+                <p data-i18n="remoteIntro">
+                  When an Agent needs input, open the email alert and reply in the same terminal.
+                  Use LAN HTTPS or your own HTTPS relay.
+                </p>
+                <a href="guide.en.html#remote" data-i18n="relaySetup">Read the connection guide ↗</a>
+              </div>
+            </article>
+            <div class="stage-wire" aria-hidden="true"><i></i></div>
+          </div>
+          <div id="principles" class="stage-note">
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5zM8.5 11.5l2.5 2.5 5-5" />
+            </svg>
+            <span data-i18n="stagePrivacy"
+              >Your CLI runs on your machine. You choose whether to enable remote access and MCP.</span
+            ><a href="guide.en.html#privacy" data-guide-chapter="privacy"
+              ><span data-i18n="privacyGuide">Read about local data</span> ↗</a
+            >
+            <small data-i18n="stageInfo">Local example only. No commands are run.</small>
+          </div>
+          <span class="stage-announcement" aria-live="polite" aria-atomic="true"></span>
+        </div>
+      </section>
+      <section id="orders" class="order-story" aria-labelledby="orders-title">
+        <div class="shell order-layout">
+          <div class="order-copy">
+            <p class="eyebrow" data-i18n="caseLabel">A worked example · 37 missing orders</p>
+            <h2 id="orders-title" data-i18n="caseTitle">Your agent spent 119 minutes waiting for one answer.</h2>
+            <p data-i18n="caseHook">At 6 pm you ask why 37 orders are missing from March. A minute later, your agent asks which date counts. The orders were placed in February but paid in March. You see the question at 8.</p>
+            <p data-i18n="caseReply">With email alerts and HTTPS access set up, open the same terminal on your phone. Reply “Use the payment date.” The check continues over dinner.</p>
+            <div class="order-links">
+              <a class="text-link" href="guide.en.html#email" data-guide-chapter="email"><span data-i18n="caseSetup">Set up phone replies</span> ↗</a>
+              <a class="text-link" href="order-audit.html" data-order-lab><span data-i18n="caseTry">Find two missing orders</span> →</a>
+            </div>
+          </div>
+          <figure>
+            <div class="order-film" lang="en" id="orders-en">
+              <video controls playsinline preload="none" poster="assets/orders-en.webp?v=e874ce73c3f6" width="1440" height="810" aria-label="37 missing orders, an illustrated workflow with an email alert and phone reply">
+                <source src="assets/orders-en.mp4?v=14413712732d" type="video/mp4" />
+              </video>
+              <button type="button" class="film-start" hidden aria-describedby="order-caption">
+                <span class="film-action"><i aria-hidden="true"></i><span data-i18n="playFilm">Play</span><time datetime="PT44S">0:44</time></span>
+              </button>
+            </div>
+            <div class="order-film" lang="zh-CN" id="orders-zh">
+              <video controls playsinline preload="none" poster="assets/orders-zh.webp?v=1c0be44fd7a8" width="1440" height="810" aria-label="少了 37 笔订单，如何从邮件提醒进入原终端回复 AI">
+                <source src="assets/orders-zh.mp4?v=7aa4e0226660" type="video/mp4" />
+              </video>
+              <button type="button" class="film-start" hidden aria-describedby="order-caption">
+                <span class="film-action"><i aria-hidden="true"></i><span data-i18n="playFilm">播放</span><time datetime="PT44S">0:44</time></span>
+              </button>
+            </div>
+            <figcaption id="order-caption">
+              <span data-i18n="caseCaption">Illustrative scenario · Music and on-screen text</span>
+              <a href="assets/orders-en.mp4?v=14413712732d" lang="en">Open MP4 ↗</a>
+              <a href="assets/orders-zh.mp4?v=7aa4e0226660" lang="zh-CN">打开 MP4 ↗</a>
+            </figcaption>
+          </figure>
+            <div class="order-check" role="group" aria-labelledby="order-question">
+              <p id="order-question"><time datetime="18:01">18:01</time> <span data-i18n="caseQuestion">Reply preview · Which date counts?</span></p>
+              <input id="by-order" type="radio" name="report-date" checked />
+              <label for="by-order" data-i18n="caseOrdered">Order date</label>
+              <input id="by-payment" type="radio" name="report-date" />
+              <label for="by-payment" data-i18n="casePaid">Payment date</label>
+              <output for="by-order by-payment" aria-live="polite" aria-atomic="true">
+                <span class="order-count"><strong data-i18n="caseOrderedTotals">Feb 37 · Mar 0</strong><span data-i18n="caseOrderedResult">March is still short by 37.</span></span>
+                <span class="payment-count"><strong data-i18n="casePaidTotals">Feb 0 · Mar 37</strong><span data-i18n="casePaidResult">All 37 counted once in March.</span></span>
+              </output>
+              <div class="order-resources">
+                <a class="text-link" lang="en" href="https://github.com/gemron/Termexo/tree/main/examples/order-audit">Catch a duplicate on GitHub ↗</a>
+                <a class="text-link" lang="zh-CN" href="https://github.com/gemron/Termexo/blob/main/examples/order-audit/README.cn.md">去 GitHub 找出重复订单 ↗</a>
+                <a href="https://github.com/gemron/Termexo/discussions/64"><span data-i18n="caseExercise">Try the phone walkthrough</span> ↗</a>
+              </div>
+            </div>
+          <div class="order-steps">
+            <div><a href="#handoff-guide">Termexo ↗</a><p data-i18n="caseDesk">Pass Claude Code’s findings to Codex for a second look. Review the actual changes in Git.</p></div>
+            <div><a href="guide.en.html#headless" data-guide-chapter="headless">Termexo Server ↗</a><p data-i18n="caseServer">Start the check on an always-on host. Close your browser and the terminal keeps running there.</p></div>
+            <div><a href="#fleet">Termexo Fleet ↗</a><p data-i18n="caseFleet">Prepare the same code and sample on two connected desktops. Run both exports in parallel and check that each order appears once.</p></div>
+          </div>
+        </div>
+      </section>
+      <section id="v31-beta" class="beta-release" aria-labelledby="beta-title">
+        <div class="shell">
+          <div class="beta-head">
+            <div>
+              <p class="eyebrow" data-i18n="betaEyebrow">v0.31.0 Stable · End-to-end developer workflow</p>
+              <h2 id="beta-title" data-i18n="betaTitle">From GitHub Issue to beta release, without losing your place.</h2>
+              <p class="beta-lead" data-i18n="betaLead">
+                Follow an indie developer’s afternoon fixing a real QuickMark issue with follow-up comments across
+                Global Work Center, Project Memory, Mobile Host Queue, Fleet Acceptance, and Portable Workflows.
+              </p>
+            </div>
+            <figure class="beta-preview">
+              <a href="quickmark.html" data-quickmark-tour>
+                <img
+                  src="assets/quickmark/Termexo-QuickMark-preview.gif"
+                  alt="QuickMark interactive walkthrough preview showing Work Center, Issue Delivery, and Mobile Host Queue"
+                  data-i18n-alt="betaPreviewAlt"
+                  width="960"
+                  height="540"
+                  loading="lazy"
+                />
+              </a>
+              <figcaption>
+                <span data-i18n="betaPreviewCap">Interactive tour + bilingual 1080p walkthrough (ZH / EN)</span>
+                <a href="quickmark.html" data-quickmark-tour data-i18n="betaOpenTour">Open tour ↗</a>
+              </figcaption>
+            </figure>
+          </div>
+          <div class="beta-grid">
+            <article class="beta-card">
+              <h3 data-i18n="betaCard1Title">Global AI Work Center</h3>
+              <p data-i18n="betaCard1Body">Press Ctrl+Shift+K to see unread alerts across workspaces. Open a question, approval or failed restore, then return to your split view.</p>
+            </article>
+            <article class="beta-card">
+              <h3 data-i18n="betaCard2Title">Project Memory &amp; Work Scenes</h3>
+              <p data-i18n="betaCard2Body">Capture local project decisions linked to native session excerpts, search transcripts safely, preview before sending to another agent, and restore split scenes.</p>
+            </article>
+            <article class="beta-card">
+              <h3 data-i18n="betaCard3Title">Server Mobile Host Queue</h3>
+              <p data-i18n="betaCard3Body">Queue saved non-interactive checks from your phone with revision preview. Runs survive disconnects and mark restart checkpoints clearly with zero auto-replay.</p>
+            </article>
+            <article class="beta-card">
+              <h3 data-i18n="betaCard4Title">GitHub Issue Delivery</h3>
+              <p data-i18n="betaCard4Body">Import public issues and triage follow-up comments explicitly, fill current Git HEAD with one click, attach passing receipts, and export local beta drafts safely.</p>
+            </article>
+            <article class="beta-card">
+              <h3 data-i18n="betaCard5Title">Portable Workflows</h3>
+              <p data-i18n="betaCard5Body">Export and import sanitized JSON v1 workflow templates across Termexo and Termexo Fleet, starting with the runnable QuickMark bug-fix &amp; beta example.</p>
+            </article>
+            <article class="beta-card">
+              <h3 data-i18n="betaCard6Title">Fleet Multi-Node Acceptance</h3>
+              <p data-i18n="betaCard6Body">Verify clean-commit receipts across Windows, macOS, and Linux nodes, compare historical agent pass rates and spend, and switch Fleet between English and Chinese.</p>
+            </article>
+          </div>
+          <div class="beta-actions">
+            <a class="button primary" href="quickmark.html" data-quickmark-tour
+              ><span data-i18n="betaWatchCta">Open QuickMark interactive tour</span> <span aria-hidden="true">↗</span></a
+            >
+            <a class="text-link" href="https://github.com/gemron/Termexo/releases/tag/v0.31.0" rel="noopener"
+              ><span data-i18n="betaNotesLink">Read v0.31.0 release notes</span> ↗</a
+            >
+            <a class="text-link" href="https://github.com/gemron/Termexo/tree/main/examples/quickmark" rel="noopener"
+              ><span data-i18n="betaRepoLink">Run QuickMark locally on GitHub</span> ↗</a
+            >
+            <p class="beta-hint" data-i18n="betaTryHint">Install v0.31.0 with npx termexo@latest or choose a desktop installer below.</p>
+          </div>
+        </div>
+      </section>
+      <section id="handoff-guide" class="handoff-story shell" aria-labelledby="handoff-title">
+        <div class="story-copy">
+          <p class="eyebrow" data-i18n="handoffLabel">Session handoff</p>
+          <h2 id="handoff-title" data-i18n="handoffTitle">Pick up where Claude left off.</h2>
+          <p data-i18n="handoffIntro">
+            Claude found the bug. Now ask Codex to write the fix. In Session Center, select the conversation
+            and choose Codex to start a new session with the available context.
+          </p>
+          <div class="handoff-route" aria-hidden="true">
+            <span><img src="assets/agent-claude.svg" width="22" height="22" alt="" />Claude Code</span>
+            <div class="transfer-line">
+              <svg viewBox="0 0 180 44" preserveAspectRatio="none" fill="none">
+                <path d="M0 22 H20 C48 22 40 5 70 5 H111 C140 5 132 22 160 22 H180" />
+                <path d="M0 22 H20 C48 22 40 39 70 39 H111 C140 39 132 22 160 22 H180" />
+                <path d="M0 22 H180" />
+              </svg>
+              <i></i>
+            </div>
+            <span><img src="assets/agent-codex.svg" width="22" height="22" alt="" />Codex CLI</span>
+          </div>
+          <p class="preview-note" data-i18n="previewNote">
+            Choose Hand off to another Agent in the active terminal menu. The new agent gets the
+            available conversation and recent output, and the original terminal stays open.
+          </p>
+          <div class="story-actions">
+            <a href="#session-handoff" class="button" data-play-handoff
+              ><i aria-hidden="true"></i><span data-i18n="watchHandoff">Watch the handoff</span></a
+            >
+            <a href="guide.en.html#sessions" class="text-link" data-guide-chapter="sessions"
+              ><span data-i18n="guideSessions">Session guide</span> ↗</a
+            >
+          </div>
+        </div>
+        <figure class="handoff-picture">
+          <div class="handoff-inspector" hidden>
+            <div
+              class="focus-choices"
+              role="group"
+              data-i18n-aria="focusArea"
+              aria-label="Explore handoff settings"
+            >
+              <button type="button" data-focus-part="agent" data-i18n="focusAgent">Agent</button>
+              <button type="button" data-focus-part="model" data-i18n="focusModel">
+                Model &amp; account
+              </button>
+              <button type="button" data-focus-part="context" data-i18n="focusContext">Context</button>
+            </div>
+            <div class="focus-notes" aria-live="polite" aria-atomic="true">
+              <p data-focus-note="agent" data-i18n="explainAgent">
+                Switch from Claude to Codex. Codex starts a new session with the available conversation.
+              </p>
+              <p aria-hidden="true" data-focus-note="model" data-i18n="explainModel">
+                Choose a model and a signed-in account for the receiving CLI, or keep its defaults.
+              </p>
+              <p aria-hidden="true" data-focus-note="context" data-i18n="explainContext">
+                A handoff from a running terminal includes its recent output.
+              </p>
+            </div>
+          </div>
+          <a
+            href="assets/session-handoff.webp?v=850b9b4c9af2"
+            aria-label="Enlarge handoff settings"
+            data-i18n-aria="fullImage"
+            data-enlarge
+          >
+            <img
+              src="assets/session-handoff.webp?v=850b9b4c9af2"
+              width="568"
+              height="762"
+              loading="lazy"
+              alt="Agent, model and account selectors in the handoff window"
+              data-i18n-alt="handoffAlt"
+            />
+            <span aria-hidden="true">⤢</span>
+          </a>
+          <figcaption data-i18n="previewCaption">Handoff settings · Active terminal</figcaption>
+        </figure>
+        <dialog class="image-viewer" aria-labelledby="image-title">
+          <form method="dialog">
+            <strong data-i18n="previewCaption" id="image-title"
+              >Handoff settings · Active terminal</strong
+            >
+            <button type="button" class="image-zoom" data-i18n="zoomImage">100%</button>
+            <button aria-label="Close" data-i18n-aria="closeImage" autofocus>×</button>
+          </form>
+          <div class="image-scroll">
+            <img
+              width="568"
+              height="762"
+              loading="lazy"
+              src="assets/session-handoff.webp?v=850b9b4c9af2"
+              alt="Agent, model and account selectors in the handoff window"
+              data-i18n-alt="handoffAlt"
+            />
+          </div>
+        </dialog>
+      </section>
+      <section class="section shell mcp-section" id="ai-control" aria-labelledby="mcp-title">
+        <div class="section-heading reveal">
+          <div>
+            <span class="section-index" data-i18n="mcpIndex">MCP</span>
+            <h2 id="mcp-title" data-i18n="mcpTitle">From prompt to output.</h2>
+          </div>
+          <p data-i18n="mcpLead">
+            Pick a step to see how a connected AI finds a terminal through Termexo MCP, sends an instruction
+            and reads what the agent returns.
+          </p>
+        </div>
+
+        <figure class="mcp-demo reveal" data-mcp-demo aria-labelledby="mcp-flow-caption">
+          <div class="mcp-demo-bar">
+            <span class="mcp-bar-brand"><i aria-hidden="true"></i>Termexo MCP</span>
+            <div class="mcp-demo-actions">
+              <span data-i18n="mcpDemoLabel">Interactive example</span>
+              <button type="button" data-mcp-play>
+                <i class="launch-play" aria-hidden="true"></i>
+                <span data-mcp-play-label>Play example</span>
+              </button>
+            </div>
+          </div>
+          <div class="mcp-demo-body">
+            <div
+              class="mcp-demo-steps"
+              role="group"
+              aria-label="MCP example steps"
+              data-i18n-aria="mcpDemoSteps"
+            >
+              <button type="button" data-mcp-step="connect" aria-pressed="true">
+                <span class="mcp-step-dot" aria-hidden="true"></span>
+                <span>
+                  <strong data-i18n="mcpConnect">Connect</strong>
+                  <small data-i18n="mcpConnectBody">Find a running terminal.</small>
+                </span>
+                <span class="mcp-step-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button type="button" data-mcp-step="send" aria-pressed="false">
+                <span class="mcp-step-dot" aria-hidden="true"></span>
+                <span>
+                  <strong data-i18n="mcpSend">Send an instruction</strong>
+                  <small data-i18n="mcpSendBody">Submit input to the selected agent.</small>
+                </span>
+                <span class="mcp-step-arrow" aria-hidden="true">↗</span>
+              </button>
+              <button type="button" data-mcp-step="read" aria-pressed="false">
+                <span class="mcp-step-dot" aria-hidden="true"></span>
+                <span>
+                  <strong data-i18n="mcpRead">Read the output</strong>
+                  <small data-i18n="mcpReadBody">See what the terminal returned.</small>
+                </span>
+                <span class="mcp-step-arrow" aria-hidden="true">↗</span>
+              </button>
+            </div>
+            <div class="mcp-demo-terminal" aria-live="polite" aria-atomic="true">
+              <div class="mcp-demo-session">
+                <img src="assets/agent-opencode.svg" alt="" width="18" height="18" />
+                OpenCode <span>demo-web</span>
+                <em class="mcp-live-pill" aria-hidden="true">MCP :7421</em>
+              </div>
+              <code class="mcp-demo-command" data-mcp-command>terminal_list</code>
+              <p class="mcp-demo-instruction" data-mcp-instruction>
+                Find the OpenCode terminal in this workspace.
+              </p>
+              <pre data-mcp-output>
+✓ demo-web / OpenCode found
+  running · terminal: opencode-1</pre>
+            </div>
+          </div>
+          <figcaption id="mcp-flow-caption" data-i18n="mcpFlowCaption">
+            Illustrative output. Your results come from a running terminal connected to Termexo.
+          </figcaption>
+        </figure>
+
+        <details class="mcp-setup reveal">
+          <summary data-i18n="mcpSetup">Set up MCP on your computer</summary>
+          <ol class="mcp-steps">
+            <li class="reveal">
+              <span class="mcp-step-number" aria-hidden="true">01</span>
+              <h3 data-i18n="mcpStep1Title">Prepare your workspace</h3>
+              <p data-i18n="mcpStep1Body">
+                Open Termexo and a project. Make sure your agent CLI is installed and signed in, and keep
+                Termexo running.
+              </p>
+            </li>
+            <li class="reveal">
+              <span class="mcp-step-number" aria-hidden="true">02</span>
+              <h3 data-i18n="mcpStep2Title">Enable the connection</h3>
+              <p data-i18n="mcpStep2Body">
+                In Settings → AI Control (MCP), enable the local service and automatic connection, choose
+                permissions and Apply. Once the service shows Running, start or restart your agent in Termexo.
+              </p>
+            </li>
+            <li class="reveal" data-delay="2">
+              <span class="mcp-step-number" aria-hidden="true">03</span>
+              <h3 data-i18n="mcpStep3Title">Check it with one sentence</h3>
+              <p data-i18n="mcpStep3Body">
+                Paste the read-only check below into your connected agent. A real tool call returning your
+                workspaces and terminals confirms the connection.
+              </p>
+            </li>
+          </ol>
+
+          <div class="mcp-prompts reveal">
+            <article>
+              <span class="mcp-flow-label" data-i18n="mcpCheckLabel">FIRST, CHECK THE CONNECTION</span>
+              <blockquote data-i18n="mcpCheckPrompt">
+                Use Termexo MCP to list my workspaces and terminals, and tell me which are running. Do not
+                change anything yet.
+              </blockquote>
+            </article>
+            <article>
+              <span class="mcp-flow-label" data-i18n="mcpTryLabel"
+                >THEN, TRY AN EXISTING OPENCODE TERMINAL</span
+              >
+              <blockquote data-i18n="mcpTryPrompt">
+                Use Termexo MCP to find the running OpenCode terminal in my current workspace, send hi, submit
+                Enter and read its reply. If several terminals match, list their names and let me choose.
+              </blockquote>
+            </article>
+          </div>
+          <div class="mcp-section-footer">
+            <p data-i18n="mcpBoundary">
+              MCP tools can read and write existing terminals with the permissions you select. Read the output
+              to check how a task finished.
+            </p>
+            <a class="button secondary" href="guide.en.html#ai-control" data-i18n="mcpFullGuide">
+              Open the step-by-step MCP guide →
+            </a>
+          </div>
+        </details>
+      </section>
+
+      <section id="fleet" class="fleet-section">
+        <div class="shell">
+          <div class="fleet-layout">
+            <div class="fleet-copy">
+              <p class="eyebrow">
+                <img src="assets/fleet-mark.svg" alt="" width="23" height="23" />Termexo Fleet
+              </p>
+              <h2 data-i18n="fleetTitle">A desk for the whole fleet.</h2>
+              <p data-i18n="fleetIntro">
+                When a task spans agents or machines, use the Fleet companion to route mission stages, verify
+                clean-commit checks across nodes, compare agent history, and share portable JSON workflows.
+                Open any worker’s Termexo terminal to see what actually ran.
+              </p>
+              <div class="fleet-links">
+                <a class="button primary" href="https://github.com/gemron/Termexo-Fleet"
+                  ><span data-i18n="fleetLink">Explore Fleet</span> ↗</a
+                ><a class="text-link" href="assets/fleet-deck-tour.mp4?v=3147b843a2dd"
+                  ><span data-i18n="fleetFilm">Watch the Fleet film</span> ↗</a
+                >
+              </div>
+            </div>
+            <figure class="fleet-hero" id="fleet-promo">
+              <div class="fleet-player">
+                <video
+                  controls
+                  playsinline
+                  preload="none"
+                  poster="assets/fleet-deck-tour.webp?v=fe4454b57b9d"
+                  width="1440"
+                  height="900"
+                  aria-label="Mission Deck with a sample three-stage workflow and worker route"
+                  data-i18n-aria="fleetAlt"
+                >
+                  <source src="assets/fleet-deck-tour.mp4?v=3147b843a2dd" type="video/mp4" />
+                </video>
+                <button type="button" class="film-start" hidden aria-describedby="fleet-caption">
+                  <span class="film-action">
+                    <i aria-hidden="true"></i><span data-i18n="playFilm">Play</span>
+                    <time datetime="PT9S">0:09</time>
+                  </span>
+                </button>
+              </div>
+              <figcaption id="fleet-caption" data-i18n="fleetCaption">
+                Mission Deck · sample project
+              </figcaption>
+            </figure>
+          </div>
+          <details class="fleet-library">
+            <summary data-i18n="fleetLibrary">Browse the Fleet screen archive</summary>
+            <div class="fleet-showcase reveal" data-fleet-showcase>
+              <div class="fleet-tabs" role="tablist" aria-label="Termexo Fleet screens" data-fleet-tabs>
+                <button
+                  type="button"
+                  class="fleet-tab active"
+                  role="tab"
+                  id="fleet-tab-deck"
+                  aria-controls="fleet-panel"
+                  aria-selected="true"
+                  data-fleet-tab="deck"
+                  data-fleet-img="assets/fleet-mission-deck.png"
+                  data-i18n="fleetTabDeck"
+                >
+                  Mission Deck &amp; DAG
+                </button>
+                <button
+                  type="button"
+                  class="fleet-tab"
+                  role="tab"
+                  id="fleet-tab-swarm"
+                  aria-controls="fleet-panel"
+                  aria-selected="false"
+                  data-fleet-tab="swarm"
+                  data-fleet-img="assets/fleet-swarm-tree.png"
+                  data-i18n="fleetTabSwarm"
+                >
+                  Sub-Agent Swarm Tree
+                </button>
+                <button
+                  type="button"
+                  class="fleet-tab"
+                  role="tab"
+                  id="fleet-tab-routing"
+                  aria-controls="fleet-panel"
+                  aria-selected="false"
+                  data-fleet-tab="routing"
+                  data-fleet-img="assets/fleet-routing-ladder.png"
+                  data-i18n="fleetTabRouting"
+                >
+                  L1–L4 Routing Ladder
+                </button>
+                <button
+                  type="button"
+                  class="fleet-tab"
+                  role="tab"
+                  id="fleet-tab-topology"
+                  aria-controls="fleet-panel"
+                  aria-selected="false"
+                  data-fleet-tab="topology"
+                  data-fleet-img="assets/fleet-topology.png"
+                  data-i18n="fleetTabTopology"
+                >
+                  Multi-Machine Topology
+                </button>
+                <button
+                  type="button"
+                  class="fleet-tab"
+                  role="tab"
+                  id="fleet-tab-analytics"
+                  aria-controls="fleet-panel"
+                  aria-selected="false"
+                  data-fleet-tab="analytics"
+                  data-fleet-img="assets/fleet-analytics.png"
+                  data-i18n="fleetTabAnalytics"
+                >
+                  Ledger &amp; Alerts
+                </button>
+              </div>
+
+              <figure class="fleet-frame" id="fleet-panel" role="tabpanel" aria-labelledby="fleet-tab-deck">
+                <div class="fleet-frame-bar">
+                  <span class="fleet-frame-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="fleet-frame-title">Termexo Fleet · v0.1.0-preview.1</span>
+                  <span class="fleet-frame-badge" data-i18n="fleetFrameBadge"
+                    >Zero Black-Box · Real Termexo PTYs</span
+                  >
+                </div>
+                <img
+                  class="fleet-screen"
+                  src="assets/fleet-mission-deck.png"
+                  width="2880"
+                  height="1800"
+                  alt="Termexo Fleet mission control deck with L1-L4 routing forecast and 3-stage DAG pipeline"
+                  loading="lazy"
+                  data-fleet-screen
+                />
+                <figcaption class="fleet-frame-caption" data-fleet-caption data-i18n="fleetCapDeck">
+                  Mission Composer with one-click templates, live L1–L4 route forecast, and multi-stage DAG
+                  pipelines executing inside real Termexo terminals.
+                </figcaption>
+              </figure>
+            </div>
+          </details>
+        </div>
+      </section>
+      <section class="install shell" id="download" aria-labelledby="download-title">
+        <div class="install-intro">
+          <p class="eyebrow"><span data-i18n="installLabel">Get Termexo</span></p>
+          <h2 id="download-title" data-i18n="installTitle">Open your workbench.</h2>
+          <p data-i18n="installIntro">
+            Download the desktop app or launch it with npm. Termexo is open source under the MIT license.
+          </p>
+        </div>
+
+        <div class="install-options">
+          <div
+            class="install-platforms"
+            data-install-tabs
+            aria-label="Choose your desktop platform"
+            data-i18n-aria="installPlatform"
+          >
+            <a href="#install-windows" id="platform-windows" data-platform="windows">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+                <path d="M2 2h9.1v9.1H2zm10.9 0H22v9.1h-9.1zM2 12.9h9.1V22H2zm10.9 0H22V22h-9.1z" />
+              </svg>
+              Windows
+            </a>
+            <a href="#install-macos" id="platform-macos" data-platform="macos">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+                <path
+                  d="M16.9 1c.1 2.7-2.2 5.1-4.7 5 .1-2.6 2.1-4.7 4.7-5Zm3.8 7.7a5.4 5.4 0 0 0 .8 9.1c-1.2 3-3 5.2-4.9 5.2-1.4 0-2.3-.9-4-.9-1.6 0-2.8.9-4 .9C5.9 23 3 17 3 12.9c0-3.8 2.4-6.5 5.7-6.5 1.5 0 2.9 1 3.8 1 1 0 2.6-1.1 4.2-1.1 1.8 0 3.2.9 4 2.4Z"
+                />
+              </svg>
+              macOS
+            </a>
+            <a href="#install-linux" id="platform-linux" data-platform="linux">
+              <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" fill="currentColor">
+                <path
+                  fill-rule="evenodd"
+                  d="M12 1c3.3 0 4.7 2.6 4.7 5.9 0 3.7 4.2 6.3 4.2 10.2 0 1.1-.4 1.9-1 2.6l1.2 1.6c.6 1-.1 1.7-1.1 1.7l-4.2-.4-1.2-1a10 10 0 0 1-5.2 0l-1.2 1L4 23c-1 0-1.7-.7-1.1-1.7l1.2-1.6c-.6-.7-1-1.5-1-2.6 0-3.9 4.2-6.5 4.2-10.2C7.3 3.6 8.7 1 12 1Zm-2.5 8.5C8.7 12 6 14.6 6 17.6c.8-.8 1.7-.8 2.7.3l1.2 1.7c1.4.5 2.8.5 4.2 0l1.2-1.7c1-1.1 1.9-1.1 2.7-.3 0-3-2.7-5.6-3.5-8.1L12 11Zm.7-4.9c-1.3 0-1.3 3 0 3s1.3-3 0-3Zm3.6 0c-1.3 0-1.3 3 0 3s1.3-3 0-3ZM12 7.5l-1.8 1L12 9.6l1.8-1.1Z"
+                />
+              </svg>
+              Linux
+            </a>
+          </div>
+          <div class="install-panels">
+            <div id="install-windows" aria-labelledby="platform-windows">
+              <h3>Windows x64 <span>EXE / MSI</span></h3>
+              <p data-i18n="installWindows">
+                In Assets, choose the EXE installer or the MSI for deployment. Run it and follow the prompts.
+              </p>
+              <small data-i18n="installWindowsSpecs"
+                >Windows 10 build 17763 or later · WebView2 Chromium 111+</small
+              >
+            </div>
+            <div id="install-macos" aria-labelledby="platform-macos">
+              <h3>macOS <span>DMG</span></h3>
+              <p data-i18n="installMac">
+                In Assets, choose aarch64 for Apple silicon or x64 for Intel. Open the DMG and drag Termexo
+                into Applications.
+              </p>
+              <small data-i18n="installMacSpecs">macOS 12 or later · Apple silicon or Intel</small>
+            </div>
+            <div id="install-linux" aria-labelledby="platform-linux">
+              <h3>Linux <span>DEB</span></h3>
+              <p data-i18n="installLinux">
+                In Assets, choose amd64 for x64 or arm64 for ARM64. Open the .deb with your package installer.
+              </p>
+              <small data-i18n="installLinuxSpecs">Linux desktop · glibc, GTK 3 and WebKitGTK 4.1</small>
+            </div>
+          </div>
+          <a
+            class="button primary install-release"
+            data-download="desktop"
+            href="https://github.com/gemron/Termexo/releases/latest"
+            rel="noopener"
+          >
+            <span data-i18n="installRelease">Find installers on GitHub</span>
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 20 20"
+              stroke="currentColor"
+              stroke-width="1.8"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path d="m4 16 12-12M5 4h11v11" />
+            </svg>
+          </a>
+          <div class="install-alternative">
+            <span data-i18n="installNpx">Or launch with npm</span>
+            <a href="https://www.npmjs.com/package/termexo" rel="noopener">Node.js 18.18+ ↗</a>
+          </div>
+          <div class="install-command">
+            <span aria-hidden="true">$</span>
+            <code>npx termexo@latest</code>
+            <button type="button" data-copy-command>
+              <span data-copy-label data-i18n="copyCommand" aria-live="polite">Copy</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="install-help">
+          <details id="server-download">
+            <summary>
+              <span data-i18n="serverDownload">Download a headless server</span>
+              <small>v0.31.0</small>
+            </summary>
+            <p data-i18n="serverDescription">
+              Choose the host’s platform. Each archive includes the browser workbench.
+              Linux builds include systemd and OpenWrt templates.
+            </p>
+            <div class="server-archives">
+              <a href="https://github.com/gemron/Termexo/releases/download/v0.31.0/Termexo-server_0.31.0_linux_x64_musl.tar.gz">Linux x64</a>
+              <a href="https://github.com/gemron/Termexo/releases/download/v0.31.0/Termexo-server_0.31.0_linux_arm64_musl.tar.gz">Linux ARM64</a>
+              <a href="https://github.com/gemron/Termexo/releases/download/v0.31.0/Termexo-server_0.31.0_windows_x64.zip">Windows x64</a>
+              <a href="https://github.com/gemron/Termexo/releases/download/v0.31.0/Termexo-server_0.31.0_macos_arm64.tar.gz">macOS ARM64</a>
+              <a href="https://github.com/gemron/Termexo/releases/download/v0.31.0/Termexo-server_0.31.0_macos_x64.tar.gz">macOS Intel</a>
+              <a href="https://github.com/gemron/Termexo/releases/download/v0.31.0/SHA256SUMS.txt" data-i18n="serverHashes">Checksums</a>
+            </div>
+            <div class="server-links">
+              <a data-guide-chapter="headless" href="guide.en.html#headless"><span data-i18n="serverGuide">Setup and remote Agent installation</span> ↗</a>
+            </div>
+          </details>
+          <details>
+            <summary data-i18n="installAccountQ">Do I need a Termexo account?</summary>
+            <p data-i18n="installAccountA">
+              No. Open a local terminal straight away. To use an agent, sign in to its CLI or connect your
+              model provider with an API key.
+            </p>
+          </details>
+          <details>
+            <summary data-i18n="installStartQ">How do I start my first session?</summary>
+            <p data-i18n="installStartA">
+              Choose a project folder for your workspace. In Settings → Install & update, check your CLI. Then
+              select New and choose the agent you want to run.
+            </p>
+          </details>
+          <a class="text-link" data-guide-chapter="quick-start" href="guide.en.html#quick-start">
+            <span data-i18n="installGuide">First session guide</span> ↗
+          </a>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <div class="shell">
+        <div class="footer-main">
+          <a class="brand" href="#top"
+            ><img src="assets/termexo-mark.svg" alt="" width="26" height="26" />Termexo</a
+          >
+          <div class="footer-links">
+            <a href="guide.en.html" data-i18n="navGuide">User guide</a
+            ><a href="#principles" data-i18n="navPrinciples">Privacy</a
+            ><a id="roadmap" href="https://github.com/gemron/Termexo/releases" data-i18n="footerReleases"
+              >Releases</a
+            ><a
+              href="https://github.com/gemron/Termexo/issues?q=is%3Aissue%20is%3Aopen%20no%3Aassignee%20label%3A%22good%20first%20issue%22"
+              data-i18n="contribute"
+              >Good first issues</a
+            ><a href="https://github.com/gemron/Termexo">GitHub ↗</a
+            ><a href="https://www.producthunt.com/products/termexo">Product Hunt ↗</a>
+          </div>
+        </div>
+        <div class="footer-bottom">
+          <small>© <span data-year></span> Termexo · MIT</small>
+          <p>
+            <span data-i18n="siteVisits">Website visits (PV)</span> <span id="busuanzi_value_site_pv">—</span>
+            <small data-i18n="counterNotice">Third-party counter</small>
+          </p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

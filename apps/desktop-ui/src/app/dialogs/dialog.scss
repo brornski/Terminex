@@ -1,0 +1,314 @@
+@use './dialog-shell';
+
+.backdrop {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: color-mix(in oklab, var(--color-base-100) 72%, transparent);
+  backdrop-filter: blur(10px) saturate(115%);
+}
+
+.dialog {
+  width: min(430px, 100%);
+  padding: 0 16px 15px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-box);
+  color: var(--text);
+  background: var(--surface-raised);
+  box-shadow:
+    0 22px 70px rgb(0 0 0 / 48%),
+    inset 0 1px 0 color-mix(in oklab, white 4%, transparent);
+
+  > header {
+    display: flex;
+    min-height: 69px;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+
+    h2 {
+      margin: 0;
+      font-size: var(--ui-text-15);
+      font-weight: 650;
+      letter-spacing: 0.01em;
+    }
+
+    p {
+      margin: 5px 0 0;
+      color: var(--text-muted);
+      font-size: var(--ui-text-11);
+      line-height: 1.55;
+    }
+
+    button {
+      display: grid;
+      width: 27px;
+      height: 27px;
+      place-items: center;
+      border: 0;
+      border-radius: var(--radius-field);
+      color: var(--text-muted);
+      background: transparent;
+
+      &:hover {
+        color: var(--text);
+        background: var(--surface-2);
+      }
+    }
+  }
+
+  > label {
+    display: grid;
+    gap: 6px;
+    margin-top: 14px;
+
+    span {
+      color: var(--text-secondary);
+      font-size: var(--ui-text-11);
+      font-weight: 560;
+    }
+
+    input {
+      height: 34px;
+      padding: 0 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-field);
+      outline: 0;
+      color: var(--text);
+      background: var(--surface-inset);
+      font: var(--ui-text-12)/1.4 var(--sans);
+
+      &:focus {
+        border-color: var(--color-primary);
+      }
+    }
+  }
+
+  > footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 7px;
+    margin-top: 18px;
+
+    button {
+      height: 31px;
+      padding: 0 13px;
+      border-radius: var(--radius-field);
+      font-size: var(--ui-text-11);
+    }
+  }
+}
+
+.profile-list {
+  display: grid;
+  gap: 5px;
+  margin-top: 14px;
+}
+
+/*
+ * Button palette aliases. Hand-written before daisyUI was wired in; kept for compatibility so
+ * dialogs that say `class="primary"` still look like primary buttons. New templates should adopt
+ * the daisyUI modifiers (`btn btn-primary`, `btn btn-outline`, `btn btn-error`) directly. All
+ * aliases share the 28px height that `btn-sm` gives, the same radius as input fields and the
+ * theme's danger colour so the destructive action stays clearly red.
+ */
+.primary {
+  border: 1px solid color-mix(in oklab, var(--color-primary) 76%, black);
+  color: var(--color-primary-content);
+  background: var(--color-primary);
+}
+.secondary {
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  background: var(--surface-2);
+}
+.danger {
+  border: 1px solid color-mix(in oklab, var(--color-error) 70%, black);
+  color: var(--color-error-content);
+  background: var(--color-error);
+}
+
+.inline-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 9px;
+}
+
+.manage-profile {
+  margin-top: 12px;
+}
+
+.session-agent-filter {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 14px;
+
+  button {
+    display: flex;
+    height: 27px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 9px;
+    border: 1px solid transparent;
+    color: var(--text-secondary);
+    background: transparent;
+
+    span {
+      min-width: 17px;
+      padding: 2px 4px;
+      border-radius: 8px;
+      color: var(--text-muted);
+      font: var(--ui-text-9)/1 var(--mono);
+      text-align: center;
+      background: var(--surface-2);
+    }
+
+    &.active {
+      border-color: color-mix(in oklab, var(--color-primary) 52%, var(--border));
+      color: var(--color-primary);
+      background: var(--primary-soft);
+
+      span {
+        color: var(--color-primary);
+        background: color-mix(in oklab, var(--color-primary) 20%, var(--surface-2));
+      }
+    }
+  }
+}
+
+.profile-option {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 8px minmax(0, 1fr) minmax(18px, auto);
+  align-items: center;
+  gap: 10px;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  color: var(--text-secondary);
+  text-align: left;
+  background: var(--surface-inset);
+
+  &.selected {
+    border-color: color-mix(in oklab, var(--color-primary) 62%, var(--border));
+    background: var(--primary-soft);
+  }
+
+  &.current {
+    cursor: not-allowed;
+    border-color: color-mix(in oklab, var(--color-primary) 30%, var(--border));
+    background: var(--surface-2);
+    opacity: 0.78;
+  }
+
+  > i {
+    width: 7px;
+    height: 27px;
+    border-radius: 2px;
+  }
+
+  strong,
+  small {
+    display: block;
+  }
+
+  strong {
+    font-size: var(--ui-text-12);
+    font-weight: 600;
+  }
+
+  small {
+    margin-top: 4px;
+    color: var(--text-muted);
+    font: var(--ui-text-10)/1.35 var(--sans);
+  }
+
+  .current-tag {
+    padding: 3px 6px;
+    border-radius: 999px;
+    color: var(--color-primary);
+    background: var(--primary-soft);
+    font-size: var(--ui-text-9);
+    line-height: 1;
+    white-space: nowrap;
+  }
+}
+
+.switch-current, .switch-impact {
+  margin: 12px 0 0;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-12);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.model-dialog select { width: 100%; }
+
+.switch-plan {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+
+  div {
+    padding: 9px;
+    border-right: 1px solid var(--border);
+    text-align: center;
+
+    &:last-child {
+      border-right: 0;
+    }
+  }
+
+  strong,
+  span {
+    display: block;
+  }
+
+  strong {
+    font: var(--ui-text-12)/1 var(--mono);
+  }
+
+  span {
+    margin-top: 4px;
+    color: var(--text-muted);
+    font-size: var(--ui-text-10);
+  }
+}
+
+/*
+ * Shared field chrome. The four previous copies of `.field-error` and three copies of
+ * `.field-hint` carried the same 11px line-height-1.45 red hint and small muted hint. They
+ * collapse here so the launch, account, model, MCP and remote panels all render identical
+ * field hints without each owning a copy.
+ */
+.field-error {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-error);
+  font-size: var(--ui-text-11);
+  line-height: 1.45;
+}
+
+.field-hint {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: var(--ui-text-11);
+  line-height: 1.45;
+}
+
+/*
+ * Single-line hint shown above a dialog body. The task dialog uses this for its subtitle.
+ */
+.dialog-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--ui-text-11);
+  line-height: 1.4;
+}

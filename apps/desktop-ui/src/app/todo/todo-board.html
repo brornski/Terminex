@@ -1,0 +1,1160 @@
+<section class="todo-board" [attr.aria-label]="'taskBoard.title' | t">
+  <header class="board-header">
+    <div class="board-context">
+      <div class="board-heading">
+        <span class="board-icon"><app-icon name="layout" [size]="18" /></span>
+        <div>
+          <h1>{{ 'taskBoard.title' | t }}</h1>
+          <p>{{ 'taskBoard.subtitle' | t }}</p>
+        </div>
+      </div>
+      @if (visibleSummary().total > 0) {
+        <div class="board-progress" [attr.aria-label]="'taskBoard.progressFilter' | t">
+          <span>{{ 'taskBoard.verified' | t }}</span>
+          <div
+            class="progress-track"
+            role="progressbar"
+            [attr.aria-label]="'taskBoard.progressBar' | t"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="visibleSummary().progress"
+          >
+            <i [style.width.%]="visibleSummary().progress"></i>
+          </div>
+          <strong>{{ visibleSummary().verified }} / {{ visibleSummary().total }}</strong>
+        </div>
+      }
+    </div>
+
+    <div class="board-actions">
+      <input
+        #taskImportInput
+        type="file"
+        accept=".json,application/json"
+        hidden
+        (change)="importTasks($event)"
+      />
+      <button
+        type="button"
+        class="secondary-action"
+        [disabled]="transferBusy()"
+        [title]="'taskBoard.import' | t"
+        (click)="taskImportInput.click()"
+      >
+        <app-icon name="upload" [size]="14" /> {{ 'taskBoard.import' | t }}
+      </button>
+      <button
+        type="button"
+        class="secondary-action"
+        [disabled]="transferBusy()"
+        [title]="'taskBoard.export' | t"
+        (click)="exportTasks()"
+      >
+        <app-icon name="download" [size]="14" /> {{ 'taskBoard.export' | t }}
+      </button>
+      <button type="button" class="secondary-action" [title]="'taskBoard.addProject' | t" (click)="openCreateProject()">
+        <app-icon name="folder" [size]="14" /> {{ 'taskBoard.addProject' | t }}
+      </button>
+      <button
+        type="button"
+        class="primary-action"
+        data-testid="task-create-button"
+        (click)="openCreateTask()"
+      >
+        <app-icon name="plus" [size]="14" /> {{ 'taskBoard.newTask' | t }}
+      </button>
+    </div>
+  </header>
+  <div class="board-toolbars">
+    @if (transferMessage() || todos.storageError()) {
+      <p class="board-transfer-message" role="status">
+        {{ todos.storageError() || transferMessage() }}
+      </p>
+    }
+    <nav class="stage-navigation" [attr.aria-label]="'todo.stageNavigation' | t">
+      @for (column of columns; track column.stage) {
+        <button type="button" (click)="scrollToStage(column.stage, kanban)">
+          {{ column.titleKey | t }} {{ tasksFor(column.stage).length }}
+        </button>
+      }
+    </nav>
+    <nav class="project-switcher" [attr.aria-label]="'taskBoard.projectFilter' | t">
+      <button
+        type="button"
+        [class.active]="selectedProjectId() === allProjectsOption"
+        (click)="selectedProjectId.set(allProjectsOption)"
+      >
+        {{ 'taskBoard.allProjects' | t }} <b>{{ workspaceTasks().length }}</b>
+      </button>
+      @for (project of projects(); track project.id) {
+        <span class="project-chip" [style.--project-color]="project.color">
+          <button
+            type="button"
+            [class.active]="selectedProjectId() === project.id"
+            [attr.title]="project.path"
+            (click)="selectedProjectId.set(project.id)"
+          >
+            <i></i>{{ project.name }} <b>{{ totalForProject(project.id) }}</b>
+          </button>
+          <button
+            type="button"
+            class="project-edit"
+            data-testid="project-edit-button"
+            [attr.aria-label]="'taskBoard.editProjectDirectory' | t"
+            [title]="'taskBoard.editProjectDirectory' | t"
+            (click)="openEditProject(project)"
+          >
+            <app-icon name="edit" [size]="12" />
+          </button>
+        </span>
+      }
+    </nav>
+
+    @if (routineTasks().length > 0) {
+      <nav
+        class="routine-bar"
+        [attr.aria-label]="'taskBoard.routineTasks' | t"
+        data-testid="routine-bar"
+      >
+        <span class="routine-bar-label">
+          <app-icon name="refresh" [size]="12" />
+          {{ 'taskBoard.routineTasks' | t }}
+        </span>
+        @for (task of routineTasks(); track task.id) {
+          <button
+            type="button"
+            class="routine-chip"
+            data-testid="routine-run-button"
+            [attr.data-task-id]="task.id"
+            [attr.data-stage]="task.stage"
+            [disabled]="!canRunRoutine(task)"
+            [attr.title]="routineHint(task)"
+            (click)="runRoutine(task)"
+          >
+            <app-icon [name]="task.runCount > 0 ? 'refresh' : 'play'" [size]="11" />
+            <strong>{{ task.title }}</strong>
+            <span>{{ routineStateLabel(task) }}</span>
+          </button>
+        }
+      </nav>
+    }
+  </div>
+
+  <div
+    #kanban
+    class="kanban"
+    data-testid="task-kanban"
+    [class.drag-active]="draggedTaskId() !== null"
+  >
+    @for (column of columns; track column.stage) {
+      <section
+        class="kanban-column"
+        [class.drop-active]="dropStage() === column.stage"
+        [class.drop-available]="canDropStage(column.stage)"
+        [attr.data-stage]="column.stage"
+        (dragover)="allowDrop(column.stage, $event)"
+        (dragleave)="dropStage.set(null)"
+        (drop)="drop(column.stage, $event)"
+      >
+        <header>
+          <span class="column-status" [attr.data-stage]="column.stage"></span>
+          <div>
+            <h2>{{ column.titleKey | t }}</h2>
+            <p>{{ column.descriptionKey | t }}</p>
+          </div>
+          <b>{{ tasksFor(column.stage).length }}</b>
+          @if (column.stage === 'todo') {
+            <button
+              type="button"
+              class="column-add"
+              [attr.aria-label]="'taskBoard.newTask' | t"
+              [title]="'taskBoard.newTask' | t"
+              (click)="openCreateTask()"
+            >
+              <app-icon name="plus" [size]="12" />
+            </button>
+          }
+        </header>
+
+        <div class="task-list">
+          @if (draggedTaskId() && canDropStage(column.stage)) {
+            <div class="drop-hint" aria-live="polite">
+              <app-icon name="arrow-right" [size]="13" />
+              {{ dropActionLabel(column.stage) }}
+            </div>
+          }
+          @for (task of tasksFor(column.stage); track task.id) {
+            <article
+              class="task-card"
+              [draggable]="canDragTask(task)"
+              [class.dragging]="draggedTaskId() === task.id"
+              [class.task-busy]="busyTaskId() === task.id"
+              [class.needs-attention]="task.executionState === 'waiting'"
+              [attr.data-task-id]="task.id"
+              [attr.data-priority]="task.priority"
+              [attr.data-run]="task.stage === 'todo' ? null : runRailState(task)"
+              [attr.aria-label]="task.title"
+              (dragstart)="dragStart(task, $event)"
+              (dragend)="dragEnd()"
+            >
+              @if (task.stage === 'executing' || task.stage === 'completed') {
+                <span
+                  class="run-rail"
+                  [attr.data-rail]="runRailState(task)"
+                  aria-hidden="true"
+                ></span>
+              }
+              <div class="task-card-topline">
+                <span class="priority" [attr.data-priority]="task.priority">
+                  {{ 'taskBoard.priority.badge' | t: { priority: priorityLabel(task.priority) } }}
+                </span>
+                @if (task.recurring) {
+                  <!-- The run count stays in the tooltip so the badge survives a narrow card. -->
+                  <span
+                    class="routine-badge"
+                    [attr.title]="'taskBoard.card.routineHint' | t: { count: task.runCount }"
+                  >
+                    <app-icon name="refresh" [size]="10" />
+                    {{ 'taskBoard.card.routineBadge' | t }}
+                  </span>
+                }
+                @if (selectedProjectId() === allProjectsOption && projectFor(task); as project) {
+                  <span class="project-badge" [style.--project-color]="project.color">
+                    <i></i>{{ project.name }}
+                  </span>
+                }
+              </div>
+
+              <h3>
+                <button type="button" (click)="openTaskDetail(task)">{{ task.title }}</button>
+              </h3>
+              @if (task.description) {
+                <p class="task-description">{{ task.description }}</p>
+              }
+
+              <div class="assignment">
+                <span [attr.data-agent]="task.agentType">
+                  <app-icon [name]="agentIcons[task.agentType]" [size]="12" />
+                  {{ agentLabels[task.agentType] }}
+                </span>
+                <code>{{ task.modelName }}</code>
+              </div>
+
+              @if (task.terminalId && task.stage !== 'verified') {
+                <button
+                  type="button"
+                  class="terminal-binding"
+                  [attr.aria-label]="'taskBoard.card.viewTerminal' | t"
+                  [title]="'taskBoard.card.openTerminal' | t"
+                  (click)="terminalRequested.emit(task.terminalId)"
+                >
+                  <app-icon name="terminal" [size]="12" />
+                  @if (terminalFor(task); as terminal) {
+                    <strong>{{ terminal.name }}</strong>
+                  } @else {
+                    <strong>{{ 'taskBoard.card.terminalUnavailable' | t }}</strong>
+                    <span>{{ 'taskBoard.card.terminalUnavailableHint' | t }}</span>
+                  }
+                  <app-icon class="chip-go" name="arrow-right" [size]="11" />
+                </button>
+              }
+
+              @if (task.stage !== 'todo') {
+                <div
+                  class="execution-line"
+                  [attr.data-state]="task.executionState"
+                  [attr.data-delivery]="task.promptDeliveryState"
+                >
+                  <i></i>
+                  <span class="execution-label">{{ executionLabel(task) }}</span>
+                  @if (elapsedLabel(task); as elapsed) {
+                    <time class="run-elapsed">{{ elapsed }}</time>
+                  }
+                  @if (task.attempts > 1) {
+                    <em class="run-attempts">{{
+                      'taskBoard.card.attempt' | t: { count: task.attempts }
+                    }}</em>
+                  }
+                </div>
+                @let outputLines = latestOutput(task);
+                @if (outputLines.length > 0 && task.stage !== 'verified') {
+                  <div class="output-tail">
+                    @for (line of outputLines; track $index) {
+                      <span>{{ line }}</span>
+                    }
+                  </div>
+                }
+                @if (task.lastError) {
+                  <p class="task-error">{{ task.lastError | t }}</p>
+                }
+              } @else if (stoppedRunLabel(task); as stopped) {
+                <p class="stopped-note">
+                  <app-icon name="square" [size]="11" />
+                  <span>{{ stopped }}</span>
+                </p>
+              }
+
+              @if (deleteConfirmTaskId() === task.id) {
+                <div class="delete-confirm" role="alert">
+                  <strong>{{ 'taskBoard.card.deleteConfirm' | t }}</strong>
+                  <span>
+                    {{
+                      (task.stage === 'executing'
+                        ? 'taskBoard.card.deleteRunningWarning'
+                        : 'taskBoard.card.deleteWarning'
+                      ) | t
+                    }}
+                  </span>
+                  <button type="button" class="quiet-action" (click)="cancelTaskDeletion()">
+                    {{ 'common.cancel' | t }}
+                  </button>
+                  <button
+                    type="button"
+                    class="danger-action"
+                    data-testid="task-card-delete-confirm"
+                    (click)="confirmTaskDeletion(task)"
+                  >
+                    {{
+                      (task.stage === 'executing'
+                        ? 'taskBoard.card.stopAndDelete'
+                        : 'common.delete'
+                      ) | t
+                    }}
+                  </button>
+                </div>
+              }
+
+              <footer>
+                @if (task.stage === 'todo') {
+                  <button
+                    type="button"
+                    class="run-action"
+                    [disabled]="busyTaskId() === task.id"
+                    (click)="requestExecution(task)"
+                  >
+                    <app-icon name="play" [size]="12" />
+                    {{
+                      (busyTaskId() === task.id ? 'taskBoard.card.starting' : 'taskBoard.card.run')
+                        | t
+                    }}
+                  </button>
+                }
+                @if (task.stage === 'executing') {
+                  @if (canResume(task)) {
+                    <button
+                      type="button"
+                      class="run-action"
+                      data-testid="task-resume-button"
+                      [title]="'taskBoard.card.resumeHint' | t"
+                      [disabled]="busyTaskId() === task.id"
+                      (click)="resumeRequested.emit(task.id)"
+                    >
+                      <app-icon name="play" [size]="12" /> {{ 'taskBoard.card.resume' | t }}
+                    </button>
+                  } @else if (task.executionState === 'failed') {
+                    <button type="button" class="run-action" (click)="requestExecution(task)">
+                      <app-icon name="refresh" [size]="12" />
+                      {{
+                        (task.promptDeliveryState === 'failed'
+                          ? 'taskBoard.card.resend'
+                          : 'common.retry'
+                        ) | t
+                      }}
+                    </button>
+                  } @else if (task.terminalId) {
+                    <!-- A live run with no resume / retry: "stop" stays on the row as the
+                         primary destructive action; "amend" lives in the more menu. -->
+                    <button
+                      type="button"
+                      class="stop-action"
+                      data-testid="task-stop-button"
+                      [title]="'taskBoard.card.stopHint' | t"
+                      [disabled]="busyTaskId() === task.id"
+                      (click)="stopRequested.emit(task.id)"
+                    >
+                      <app-icon name="square" [size]="11" /> {{ 'taskBoard.card.stop' | t }}
+                    </button>
+                  }
+                }
+                @if (task.stage === 'completed') {
+                  <button
+                    type="button"
+                    class="verify-action"
+                    data-testid="task-verify-button"
+                    [title]="'taskBoard.card.verifyHint' | t"
+                    (click)="verify(task)"
+                  >
+                    <app-icon name="shield" [size]="12" /> {{ 'taskBoard.card.verify' | t }}
+                  </button>
+                }
+                @if (task.stage === 'verified') {
+                  @if (canRestart(task)) {
+                    <button
+                      type="button"
+                      class="quiet-action"
+                      data-testid="task-rerun-button"
+                      [attr.title]="routineHint(task)"
+                      [disabled]="!canRunRoutine(task)"
+                      (click)="runRoutine(task)"
+                    >
+                      <app-icon name="refresh" [size]="12" /> {{ 'taskBoard.card.runAgain' | t }}
+                    </button>
+                  } @else {
+                    <span class="verified-label">
+                      <app-icon name="shield" [size]="13" /> {{ 'taskBoard.verified' | t }}
+                    </span>
+                  }
+                }
+                @if (task.executionState === 'waiting' && task.terminalId) {
+                  <button
+                    type="button"
+                    class="attend-action"
+                    data-testid="task-attend-button"
+                    [title]="'taskBoard.card.attendHint' | t"
+                    (click)="terminalRequested.emit(task.terminalId)"
+                  >
+                    <app-icon name="arrow-right" [size]="12" />
+                    {{ 'taskBoard.card.attend' | t }}
+                  </button>
+                }
+
+                <!--
+                  Secondary actions collapse into a "more" menu so each stage keeps a single
+                  primary button on the row. The button is hidden when there are no secondary
+                  actions to show.
+                -->
+                @if (moreActionsFor(task).length > 0) {
+                  <div class="more-menu">
+                    <button
+                      #moreTrigger
+                      type="button"
+                      class="quiet-action"
+                      data-testid="task-more-button"
+                      [attr.aria-expanded]="expandedTaskId() === task.id"
+                      aria-haspopup="menu"
+                      [attr.aria-label]="'common.more' | t"
+                      [title]="'common.more' | t"
+                      (click)="toggleMoreMenu(task.id, moreTrigger)"
+                    >
+                      <app-icon name="more" [size]="13" />
+                    </button>
+                  </div>
+                }
+              </footer>
+            </article>
+          } @empty {
+            @if (column.stage === 'todo') {
+              <button type="button" class="empty-column empty-action" (click)="openCreateTask()">
+                <app-icon name="plus" [size]="18" />
+                <strong>{{ emptyColumnLabel(column.stage) }}</strong>
+                <span>{{ 'taskBoard.empty.todoHint' | t }}</span>
+              </button>
+            } @else {
+              <div class="empty-column">
+                <app-icon name="boxes" [size]="18" />
+                <span>{{ emptyColumnLabel(column.stage) }}</span>
+              </div>
+            }
+          }
+        </div>
+      </section>
+    }
+  </div>
+</section>
+
+@if (expandedTask(); as task) {
+  @if (moreMenuAnchor; as anchor) {
+    <ul
+      class="task-more-menu"
+      role="menu"
+      data-testid="task-more-menu"
+      [attr.aria-label]="'common.more' | t"
+      [appAnchoredMenu]="anchor"
+      (dismissed)="expandedTaskId.set(null)"
+    >
+      @for (action of moreActionsFor(task); track action.key) {
+        <li role="none">
+          <button
+            type="button"
+            role="menuitem"
+            [attr.data-action-key]="action.labelKey"
+            [attr.data-testid]="action.key === 'delete' ? 'task-card-delete' : null"
+            [attr.aria-label]="action.labelKey | t"
+            [attr.title]="resolveMoreActionTitle(action)"
+            [disabled]="busyTaskId() === task.id"
+            (click)="runMoreAction(task, action.key)"
+          >
+            <app-icon [name]="action.icon" [size]="13" />
+            <span>{{ action.labelKey | t }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+  }
+}
+
+@if (taskDialogOpen()) {
+  <div class="board-backdrop" (mousedown)="closeTaskDialog()">
+    <section
+      class="board-dialog task-dialog"
+      appModal
+      (dismissModal)="closeTaskDialog()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="task-dialog-title"
+      (mousedown)="$event.stopPropagation()"
+      (keydown.control.enter)="submitTaskDialog()"
+      (keydown.meta.enter)="submitTaskDialog()"
+    >
+      <header>
+        <div>
+          <h2 id="task-dialog-title">
+            {{ (editingTask() ? 'taskBoard.editTask' : 'taskBoard.newTask') | t }}
+          </h2>
+          <p>{{ 'taskBoard.taskDialog.subtitle' | t }}</p>
+        </div>
+        <button
+          type="button"
+          class="icon-action"
+          [attr.aria-label]="'common.close' | t"
+          (click)="closeTaskDialog()"
+        >
+          <app-icon name="x" [size]="15" />
+        </button>
+      </header>
+      <div class="board-dialog-body">
+        @if (!editingTask()) {
+          <div class="routine-presets">
+            <span>{{ 'taskBoard.routineTasks' | t }}</span>
+            @for (preset of routinePresets; track preset.id) {
+              <button
+                type="button"
+                class="preset-chip"
+                data-testid="task-routine-preset"
+                [attr.data-preset]="preset.id"
+                (click)="applyRoutinePreset(preset)"
+              >
+                <app-icon name="refresh" [size]="11" /> {{ preset.titleKey | t }}
+              </button>
+            }
+          </div>
+        }
+
+        <label>
+          <span>{{ 'taskBoard.taskDialog.titleLabel' | t }}</span>
+          <input
+            type="text"
+            data-testid="task-title-input"
+            [ngModel]="taskTitle()"
+            (ngModelChange)="taskTitle.set($event)"
+            [placeholder]="'taskBoard.taskDialog.titlePlaceholder' | t"
+            autofocus
+          />
+        </label>
+        <label>
+          <span>{{ 'taskBoard.taskDialog.descriptionLabel' | t }}</span>
+          <textarea
+            rows="4"
+            data-testid="task-description-input"
+            [ngModel]="taskDescription()"
+            (ngModelChange)="taskDescription.set($event)"
+            [placeholder]="'taskBoard.taskDialog.descriptionPlaceholder' | t"
+          ></textarea>
+        </label>
+        <label>
+          <span>{{ 'taskBoard.taskDialog.acceptanceLabel' | t }}</span>
+          <textarea
+            rows="3"
+            data-testid="task-acceptance-input"
+            [ngModel]="taskAcceptance()"
+            (ngModelChange)="taskAcceptance.set($event)"
+            [placeholder]="'taskBoard.taskDialog.acceptancePlaceholder' | t"
+          ></textarea>
+        </label>
+        <div class="priority-field">
+          <span>{{ 'taskBoard.priority.label' | t }}</span>
+          <div
+            class="priority-choice"
+            role="group"
+            [attr.aria-label]="'taskBoard.priority.label' | t"
+          >
+            @for (option of priorities; track option.value) {
+              <button
+                type="button"
+                [attr.data-priority]="option.value"
+                [class.active]="taskPriority() === option.value"
+                [attr.aria-pressed]="taskPriority() === option.value"
+                (click)="taskPriority.set(option.value)"
+              >
+                {{ option.labelKey | t }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <div class="routine-field">
+          <label class="routine-switch">
+            <input
+              type="checkbox"
+              data-testid="task-recurring-input"
+              [ngModel]="taskRecurring()"
+              (ngModelChange)="taskRecurring.set($event)"
+            />
+            <span>{{ 'taskBoard.taskDialog.recurringLabel' | t }}</span>
+          </label>
+          <small>{{ 'taskBoard.taskDialog.recurringHint' | t }}</small>
+        </div>
+
+        <section class="execution-settings">
+          <button
+            type="button"
+            class="settings-toggle"
+            data-testid="task-execution-toggle"
+            [class.expanded]="executionSettingsExpanded()"
+            [attr.aria-expanded]="executionSettingsExpanded()"
+            (click)="toggleExecutionSettings()"
+          >
+            <app-icon name="chevron-down" [size]="13" />
+            <strong>{{ 'taskBoard.taskDialog.executionSettings' | t }}</strong>
+            <span data-testid="task-execution-summary">{{ executionSummary() }}</span>
+          </button>
+
+          @if (executionSettingsExpanded()) {
+            <label>
+              <span>{{ 'taskBoard.taskDialog.projectLabel' | t }}</span>
+              <select
+                data-testid="task-project-select"
+                [ngModel]="taskProjectId()"
+                [disabled]="taskExecutionLocked()"
+                (ngModelChange)="changeTaskProject($event)"
+              >
+                @for (project of projects(); track project.id) {
+                  <option [value]="project.id">{{ project.name }} · {{ project.path }}</option>
+                }
+              </select>
+            </label>
+            <label>
+              <span>{{ 'taskBoard.taskDialog.terminalLabel' | t }}</span>
+              <select
+                data-testid="task-terminal-select"
+                [ngModel]="taskTerminalId()"
+                [disabled]="taskExecutionLocked()"
+                (ngModelChange)="changeTaskTerminal($event)"
+              >
+                <option [value]="newTerminalOption">
+                  {{ 'taskBoard.taskDialog.newTerminalOption' | t }}
+                </option>
+                @if (taskTerminalUnavailable()) {
+                  <option [value]="taskTerminalId()" disabled>
+                    {{
+                      (taskExecutionLocked()
+                        ? 'taskBoard.taskDialog.lockedTerminalOption'
+                        : 'taskBoard.taskDialog.unavailableTerminalOption'
+                      ) | t
+                    }}
+                  </option>
+                }
+                @for (terminal of availableTerminals(); track terminal.id) {
+                  <option [value]="terminal.id">
+                    {{ terminal.name }} · {{ agentLabels[terminal.agentType] }} ·
+                    {{ terminalStatusLabel(terminal.status) }}
+                  </option>
+                }
+              </select>
+              @if (selectedTaskTerminal(); as terminal) {
+                @if (taskExecutionLocked()) {
+                  <small>{{
+                    'taskBoard.taskDialog.terminalLockedHint' | t: { terminal: terminal.name }
+                  }}</small>
+                } @else if (!selectedTaskTerminalAvailable()) {
+                  <small class="field-error">{{
+                    'taskBoard.taskDialog.terminalUnavailable' | t
+                  }}</small>
+                }
+              }
+            </label>
+            @if (selectedTaskTerminal(); as terminal) {
+              <label>
+                <span>{{ 'taskBoard.taskDialog.runConfigLabel' | t }}</span>
+                <div class="terminal-selection-summary" data-testid="task-terminal-summary">
+                  <app-icon [name]="agentIcons[terminal.agentType]" [size]="14" />
+                  <strong>{{ agentLabels[terminal.agentType] }}</strong>
+                  <code>{{ terminal.model }}</code>
+                </div>
+                <small>{{ 'taskBoard.taskDialog.runConfigHint' | t }}</small>
+              </label>
+            } @else {
+              <label>
+                <span>{{ 'taskBoard.taskDialog.modelLabel' | t }}</span>
+                <select
+                  data-testid="task-model-select"
+                  [ngModel]="taskModelKey()"
+                  (ngModelChange)="changeTaskModel($event)"
+                >
+                  @for (option of modelOptions(); track option.key) {
+                    <option [value]="option.key">{{ option.label }}</option>
+                  }
+                </select>
+                @if (modelOptions().length === 0) {
+                  <small class="field-error">{{
+                    'taskBoard.taskDialog.noModelProfiles' | t
+                  }}</small>
+                }
+              </label>
+              @if (cliModelKey(); as key) {
+                <label>
+                  <span>{{ ('taskBoard.taskDialog.' + key + 'ModelLabel') | t }}</span>
+                  <input
+                    type="text"
+                    [attr.data-testid]="'task-' + selectedTaskAgentType() + '-model'"
+                    [placeholder]="('taskBoard.taskDialog.' + key + 'ModelPlaceholder') | t"
+                    [ngModel]="taskCliModel()"
+                    (ngModelChange)="taskCliModel.set($event)"
+                  />
+                  <small>{{ ('taskBoard.taskDialog.' + key + 'ModelHint') | t }}</small>
+                </label>
+              }
+            }
+            <label>
+              <span>{{ 'taskBoard.workingDirectoryLabel' | t }}</span>
+              <span class="directory-field">
+                <input
+                  type="text"
+                  data-testid="task-directory-input"
+                  [ngModel]="taskWorkingDirectory()"
+                  (ngModelChange)="taskWorkingDirectory.set($event)"
+                  [readonly]="selectedTaskTerminal() !== null || taskExecutionLocked()"
+                  [placeholder]="'taskBoard.taskDialog.directoryPlaceholder' | t"
+                />
+                <button
+                  type="button"
+                  class="secondary-action"
+                  data-testid="task-directory-browse"
+                  [disabled]="
+                    directoryPickerBusy() ||
+                    selectedTaskTerminal() !== null ||
+                    taskExecutionLocked()
+                  "
+                  (click)="browseTaskDirectory()"
+                >
+                  <app-icon name="folder" [size]="13" /> {{ 'common.selectDirectory' | t }}
+                </button>
+              </span>
+              @if (directoryError()) {
+                <small class="field-error">{{ directoryError() }}</small>
+              } @else if (!selectedTaskTerminal()) {
+                <small>{{ 'taskBoard.taskDialog.directoryHint' | t }}</small>
+              }
+            </label>
+          }
+        </section>
+
+        @if (taskDiscardPending()) {
+          <div class="dialog-notice" role="alert">
+            <div>
+              <strong>{{ 'taskBoard.taskDialog.discardPrompt' | t }}</strong>
+              <span>{{ 'taskBoard.taskDialog.discardDetail' | t }}</span>
+            </div>
+            <button type="button" class="secondary-action" (click)="keepEditingTask()">
+              {{ 'taskBoard.taskDialog.keepEditing' | t }}
+            </button>
+            <button type="button" class="danger-action" (click)="discardTaskChanges()">
+              {{ 'taskBoard.taskDialog.discardChanges' | t }}
+            </button>
+          </div>
+        }
+      </div>
+
+      <footer>
+        @if (editingTask() && !taskExecutionLocked()) {
+          <button type="button" class="danger-action" (click)="deleteEditingTask()">
+            {{ (taskDeletePending() ? 'taskBoard.confirmDelete' : 'taskBoard.deleteTask') | t }}
+          </button>
+        }
+        <span></span>
+        <button type="button" class="secondary-action" (click)="closeTaskDialog()">
+          {{ 'common.cancel' | t }}
+        </button>
+        @if (editingTask()) {
+          <button
+            type="button"
+            class="primary-action"
+            data-testid="task-save-button"
+            title="Ctrl + Enter"
+            [disabled]="!canSaveTask()"
+            (click)="saveTask()"
+          >
+            {{ 'taskBoard.taskDialog.saveChanges' | t }}
+          </button>
+        } @else {
+          <button
+            type="button"
+            class="secondary-action"
+            data-testid="task-save-button"
+            [disabled]="!canSaveTask()"
+            (click)="saveTask()"
+          >
+            {{ 'taskBoard.taskDialog.createOnly' | t }}
+          </button>
+          <button
+            type="button"
+            class="primary-action"
+            data-testid="task-save-run-button"
+            title="Ctrl + Enter"
+            [disabled]="!canSaveTask()"
+            (click)="saveTask(true)"
+          >
+            <app-icon name="play" [size]="12" /> {{ 'taskBoard.taskDialog.createAndRun' | t }}
+          </button>
+        }
+      </footer>
+    </section>
+  </div>
+}
+
+@if (projectDialogOpen()) {
+  <div class="board-backdrop" (mousedown)="closeProjectDialog()">
+    <section
+      class="board-dialog project-dialog"
+      appModal
+      (dismissModal)="closeProjectDialog()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="project-dialog-title"
+      (mousedown)="$event.stopPropagation()"
+    >
+      <header>
+        <div>
+          <h2 id="project-dialog-title">
+            {{
+              (editingProjectId()
+                ? 'taskBoard.projectDialog.editTitle'
+                : resumeTaskAfterProject()
+                  ? 'taskBoard.projectDialog.firstTitle'
+                  : 'taskBoard.addProject'
+              ) | t
+            }}
+          </h2>
+          <p>
+            {{
+              (resumeTaskAfterProject()
+                ? 'taskBoard.projectDialog.resumeHint'
+                : 'taskBoard.projectDialog.hint'
+              ) | t
+            }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="icon-action"
+          [attr.aria-label]="'common.close' | t"
+          (click)="closeProjectDialog()"
+        >
+          <app-icon name="x" [size]="15" />
+        </button>
+      </header>
+      <div class="board-dialog-body">
+        <label>
+          <span>{{ 'taskBoard.projectDialog.nameLabel' | t }}</span>
+          <input
+            type="text"
+            data-testid="project-name-input"
+            [ngModel]="projectName()"
+            (ngModelChange)="projectName.set($event)"
+            autofocus
+          />
+        </label>
+        <label>
+          <span>{{ 'taskBoard.workingDirectoryLabel' | t }}</span>
+          <span class="directory-field">
+            <input
+              type="text"
+              data-testid="project-directory-input"
+              [ngModel]="projectPath()"
+              (ngModelChange)="projectPath.set($event)"
+            />
+            <button
+              type="button"
+              class="secondary-action"
+              data-testid="project-directory-browse"
+              [disabled]="directoryPickerBusy()"
+              (click)="browseProjectDirectory()"
+            >
+              <app-icon name="folder" [size]="13" /> {{ 'common.selectDirectory' | t }}
+            </button>
+          </span>
+          @if (directoryError()) {
+            <small class="field-error">{{ directoryError() }}</small>
+          }
+        </label>
+        @if (editingProjectId() && projectDeleteBlockedReason()) {
+          <p class="dialog-hint">{{ projectDeleteBlockedReason() }}</p>
+        }
+      </div>
+
+      <footer>
+        @if (editingProjectId() && canDeleteEditingProject()) {
+          <button
+            type="button"
+            class="danger-action"
+            data-testid="project-delete-button"
+            (click)="deleteEditingProject()"
+          >
+            {{
+              (projectDeletePending()
+                ? 'taskBoard.confirmDelete'
+                : 'taskBoard.projectDialog.deleteProject'
+              ) | t
+            }}
+          </button>
+        }
+        <span></span>
+        <button type="button" class="secondary-action" (click)="closeProjectDialog()">
+          {{ 'common.cancel' | t }}
+        </button>
+        <button
+          type="button"
+          class="primary-action"
+          data-testid="project-save-button"
+          [disabled]="!projectName().trim() || !projectPath().trim()"
+          (click)="saveProject()"
+        >
+          {{
+            (editingProjectId()
+              ? 'taskBoard.projectDialog.save'
+              : resumeTaskAfterProject()
+                ? 'taskBoard.projectDialog.createAndContinue'
+                : 'taskBoard.projectDialog.create'
+            ) | t
+          }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}
+
+@if (validationTask(); as task) {
+  <div class="board-backdrop" (mousedown)="closeValidationFailure()">
+    <section
+      class="board-dialog validation-dialog"
+      appModal
+      (dismissModal)="closeValidationFailure()"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="validation-dialog-title"
+      (mousedown)="$event.stopPropagation()"
+    >
+      <header>
+        <div>
+          <h2 id="validation-dialog-title">{{ validationDialogCopy().heading | t }}</h2>
+          <p>{{ task.title }} · {{ validationDialogCopy().hint | t }}</p>
+        </div>
+        <button
+          type="button"
+          class="icon-action"
+          [attr.aria-label]="'common.close' | t"
+          (click)="closeValidationFailure()"
+        >
+          <app-icon name="x" [size]="15" />
+        </button>
+      </header>
+      <div class="board-dialog-body">
+        <label>
+          <span>{{ validationDialogCopy().feedbackLabel | t }}</span>
+          <textarea
+            rows="4"
+            data-testid="validation-feedback-input"
+            [ngModel]="validationFeedback()"
+            (ngModelChange)="validationFeedback.set($event)"
+            [placeholder]="validationDialogCopy().feedbackPlaceholder | t"
+            autofocus
+          ></textarea>
+        </label>
+        <label>
+          <span>{{ 'taskBoard.feedback.descriptionLabel' | t }}</span>
+          <textarea
+            rows="3"
+            [ngModel]="validationDescription()"
+            (ngModelChange)="validationDescription.set($event)"
+          ></textarea>
+        </label>
+        <label>
+          <span>{{ 'taskBoard.feedback.acceptanceLabel' | t }}</span>
+          <textarea
+            rows="3"
+            [ngModel]="validationAcceptance()"
+            (ngModelChange)="validationAcceptance.set($event)"
+          ></textarea>
+        </label>
+      </div>
+
+      <footer>
+        <span></span>
+        <button type="button" class="secondary-action" (click)="closeValidationFailure()">
+          {{ 'common.cancel' | t }}
+        </button>
+        <button
+          type="button"
+          class="primary-action"
+          data-testid="validation-continue-button"
+          [disabled]="!validationFeedback().trim()"
+          (click)="continueAfterFailure()"
+        >
+          {{ validationDialogCopy().submit | t }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}
+
+<!--
+  Right-side drawer showing a task's full state. Replaces the previous behavior where the only
+  way to read validations or retry attempts was to scroll inside the edit dialog. The card title
+  opens this; the card actions still own edits, runs, etc.
+-->
+@if (detailTask(); as task) {
+  <div class="board-backdrop" (mousedown)="closeTaskDetail()">
+    <aside
+      class="board-dialog task-detail"
+      appModal
+      (dismissModal)="closeTaskDetail()"
+      role="dialog"
+      aria-modal="true"
+      [attr.aria-label]="'taskBoard.detail.title' | t"
+      (mousedown)="$event.stopPropagation()"
+    >
+      <header>
+        <div>
+          <h2>{{ task.title }}</h2>
+          <p class="task-detail-stage">
+            <span
+              class="state badge"
+              [attr.data-status]="task.stage === 'executing' ? task.executionState : task.stage"
+            >
+              <i></i>{{ detailStatusLabel() }}
+            </span>
+            <span class="task-detail-meta">
+              {{ 'taskBoard.detail.priorityMeta' | t: { priority: priorityChip(task.priority) } }}
+            </span>
+            @if (detailProjectName()) {
+              <span class="task-detail-meta">{{ detailProjectName() }}</span>
+            }
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-square btn-ghost btn-sm"
+          [title]="'common.close' | t"
+          [attr.aria-label]="'common.close' | t"
+          (click)="closeTaskDetail()"
+        >
+          <app-icon name="x" [size]="15" />
+        </button>
+      </header>
+
+      <div class="task-detail-body">
+        @if (task.stage === 'executing' && task.lastError) {
+          <p class="task-error">{{ task.lastError | t }}</p>
+        }
+        @if (task.description) {
+          <section>
+            <h3>{{ 'taskBoard.detail.description' | t }}</h3>
+            <p class="task-detail-text">{{ task.description }}</p>
+          </section>
+        }
+        @if (task.acceptanceCriteria) {
+          <section>
+            <h3>{{ 'taskBoard.detail.acceptance' | t }}</h3>
+            <p class="task-detail-text">{{ task.acceptanceCriteria }}</p>
+          </section>
+        }
+
+        <section>
+          <h3>{{ 'taskBoard.detail.attempts' | t }}</h3>
+          <p class="task-detail-text">
+            {{ 'taskBoard.detail.attemptsCount' | t: { count: task.attempts } }}
+          </p>
+        </section>
+
+        <section>
+          <h3>{{ 'taskBoard.detail.executionSettings' | t }}</h3>
+          <dl class="task-detail-settings">
+            <div>
+              <dt>{{ 'taskBoard.priority.label' | t }}</dt>
+              <dd>{{ priorityChip(task.priority) }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'taskBoard.taskDialog.projectLabel' | t }}</dt>
+              <dd>{{ detailProjectName() || ('taskBoard.detail.noProject' | t) }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'taskBoard.taskDialog.terminalLabel' | t }}</dt>
+              <dd>{{ detailTerminalLabel(task) }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'taskBoard.workingDirectoryLabel' | t }}</dt>
+              <dd>{{ taskDirectory(task) }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section>
+          <h3>{{ 'taskBoard.detail.validations' | t }}</h3>
+          @if (task.validations.length) {
+            <ul class="task-detail-validations">
+              @for (record of task.validations; track record.id) {
+                <li [attr.data-outcome]="record.outcome">
+                  <span
+                    class="state badge badge-sm"
+                    [attr.data-status]="record.outcome === 'passed' ? 'COMPLETED' : 'FAILED'"
+                  >
+                    <i></i
+                    >{{
+                      record.outcome === 'passed'
+                        ? ('taskBoard.card.verify' | t)
+                        : ('taskBoard.card.reject' | t)
+                    }}
+                  </span>
+                  <time>{{ record.createdAt | date: 'MM-dd HH:mm' }}</time>
+                  @if (record.note) {
+                    <p>{{ record.note }}</p>
+                  }
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="task-detail-text">{{ 'taskBoard.detail.noValidations' | t }}</p>
+          }
+        </section>
+
+        <section class="task-detail-actions">
+          <button type="button" class="btn btn-sm" (click)="closeTaskDetail()">
+            {{ 'common.close' | t }}
+          </button>
+          <button
+            type="button"
+            class="btn btn-sm"
+            [class.btn-primary]="task.stage !== 'completed'"
+            data-testid="task-detail-edit"
+            (click)="closeTaskDetail(); openEditTask(task)"
+          >
+            <app-icon name="edit" [size]="12" />
+            {{ 'taskBoard.detail.edit' | t }}
+          </button>
+          @if (task.stage === 'completed') {
+            <button type="button" class="btn btn-sm" data-testid="task-detail-reject"
+              (click)="closeTaskDetail(); openValidationFailure(task)">
+              <app-icon name="rollback" [size]="12" />
+              {{ 'taskBoard.card.reject' | t }}
+            </button>
+            <button type="button" class="primary btn btn-primary btn-sm" data-testid="task-detail-verify"
+              [title]="'taskBoard.card.verifyHint' | t" (click)="verify(task); closeTaskDetail()">
+              <app-icon name="shield" [size]="12" />
+              {{ 'taskBoard.card.verify' | t }}
+            </button>
+          }
+        </section>
+      </div>
+    </aside>
+  </div>
+}

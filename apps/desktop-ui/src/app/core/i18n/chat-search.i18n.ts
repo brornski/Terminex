@@ -1,0 +1,31 @@
+import { registerTranslations } from './i18n.service';
+
+registerTranslations({
+  en: {
+    'chatSearch.none': 'No chat names match “{query}”. Search inside your chats?',
+    'chatSearch.offer': 'Search inside your chats for “{query}”?',
+    'chatSearch.button': 'Search inside chats',
+    'chatSearch.which': 'Which one should look?',
+    'chatSearch.sends': 'It reads short pieces of the best matches. Those go to the company you pick.',
+    'chatSearch.no': 'No',
+    'chatSearch.looking': 'Looking through all your chats for “{query}”…',
+    'chatSearch.related': 'Nothing has those words. {agent} is thinking of others…',
+    'chatSearch.reading': 'Found {count}. {agent} is reading the best ones…',
+    'chatSearch.stop': 'Stop',
+    'chatSearch.nothing': 'None of your {count} chats say “{query}”.',
+    'chatSearch.failed': 'The search did not work. {reason}',
+    'chatSearch.unsorted': '{agent} did not answer, so these are sorted by how often and how recently you said it.',
+    'chatSearch.tried': 'No chat says “{query}”, so I also looked for: {words}',
+    'chatSearch.best': 'Best match',
+    'chatSearch.position': 'Match {number} of {total}',
+    'chatSearch.open': 'Open this one?',
+    'chatSearch.goTo': 'This one is open right now. Go to it?',
+    'chatSearch.yes': 'Yes',
+    'chatSearch.next': 'Show next',
+    'chatSearch.previous': 'Go back',
+    'chatSearch.again': 'Try again',
+    'chatSearch.today': 'today {time}',
+    'chatSearch.yesterday': 'yesterday {time}',
+    'chatSearch.sidebar': 'Search chats for “{query}”',
+  },
+});

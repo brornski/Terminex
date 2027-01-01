@@ -1,0 +1,416 @@
+<section
+  class="terminal-panel card bg-base-200"
+  [attr.aria-label]="session().name"
+  [class.active]="active()"
+  [class.multi-pane]="multiPane()"
+  [class.is-pane-dragging]="paneDragging()"
+  [class.is-pane-drop-target]="paneDropTarget()"
+  [class.has-pane-color]="paneColor()"
+  [style.--pane-color]="paneColor()"
+  [attr.data-terminal-id]="session().id"
+  [attr.data-status]="session().status"
+  [attr.data-tone]="statusTone()"
+  (mousedown)="focus()"
+  (dragover)="handlePaneDragOver($event)"
+  (dragleave)="handlePaneDragLeave($event)"
+  (drop)="handlePaneDrop($event)"
+>
+  @if (readOnly()) {
+    <header class="read-only-header">
+      <strong [title]="session().name">{{ session().name }}</strong>
+      <span>{{ statusLabel(session().status) }}</span>
+    </header>
+  } @else if (multiPane()) {
+    <header
+      class="pane-header"
+      [draggable]="!renaming()"
+      (dragstart)="startPaneDrag($event)"
+      (dragend)="paneDragEnded.emit()"
+      (pointerdown)="startTouchPaneDrag($event)"
+      (pointermove)="moveTouchPaneDrag($event)"
+      (pointerup)="finishTouchPaneDrag($event)"
+      (pointercancel)="cancelTouchPaneDrag($event)"
+    >
+      <div class="pane-identity">
+        <app-pane-color-menu [color]="paneColor()" (picked)="setPaneColor($event)" />
+        @if (paneSlotNumber(); as slotNumber) {
+          <span class="pane-slot-badge" [class.active]="active()" aria-hidden="true">{{ slotNumber }}</span>
+        }
+        <span class="pane-agent-mark" [attr.data-agent]="session().agentType" aria-hidden="true">
+          <app-icon [name]="agentIcon()" [size]="12" />
+        </span>
+        @if (renaming()) {
+          <input
+            #paneRenameInput
+            class="pane-rename-input"
+            type="text"
+            [value]="session().name"
+            [attr.aria-label]="'terminal.rename' | t"
+            (click)="$event.stopPropagation()"
+            (mousedown)="$event.stopPropagation()"
+            (keydown.enter)="$event.preventDefault(); commitRename(paneRenameInput.value)"
+            (keydown.escape)="$event.stopPropagation(); renaming.set(false)"
+            (blur)="commitRename(paneRenameInput.value)"
+          />
+        } @else {
+          <strong
+            class="pane-title"
+            [title]="session().name + ' · ' + ('terminal.renameHint' | t)"
+            (dblclick)="$event.stopPropagation(); startRename()"
+          >{{ session().name }}</strong>
+        }
+        @if (session().status === 'COMPLETED') {
+          <button
+            type="button"
+            class="pane-status-pill pane-confirm-pill"
+            [attr.data-testid]="active() ? 'terminal-completion-confirm' : null"
+            [title]="'terminal.confirmCompleted' | t"
+            (mousedown)="$event.stopPropagation()"
+            (click)="$event.stopPropagation(); completionConfirmed.emit(session().id)"
+          >
+            <app-icon name="check" [size]="11" />
+            <span>{{ 'terminal.confirmCompleted' | t }}</span>
+          </button>
+        } @else {
+          <span
+            class="pane-status-pill"
+            [attr.data-tone]="statusTone()"
+            [title]="statusLabel(session().status)"
+          >
+            <i class="pane-status-dot" aria-hidden="true"></i>
+            <span>{{ statusLabel(session().status) }}</span>
+          </span>
+        }
+      </div>
+      <div class="pane-meta">
+        @if (permission(); as permissionInfo) {
+          <span class="pane-auto-chip" [title]="permissionInfo.title">{{ permissionInfo.badge }}</span>
+        }
+        @if (canSwitchModel()) {
+          @let modelLabel = session().model || ('common.defaultModel' | t);
+          <button
+            type="button"
+            class="pane-model-chip"
+            [attr.data-testid]="active() ? 'terminal-model-switch' : null"
+            [title]="modelLabel + ' · ' + ('terminal.switchThisModel' | t)"
+            (mousedown)="$event.stopPropagation()"
+            (click)="$event.stopPropagation(); modelSwitchRequested.emit(session().id)"
+          >
+            <span>{{ modelLabel }}</span>
+          </button>
+        } @else if (session().model) {
+          <span class="pane-model-chip readonly" [title]="session().model">{{ session().model }}</span>
+        }
+        <div class="pane-quick-actions" (mousedown)="$event.stopPropagation()">
+          @if (active()) {
+            <button
+              #paneSessionMenuBtn
+              type="button"
+              class="pane-action-btn pane-session-menu-btn"
+              data-testid="terminal-session-menu"
+              aria-haspopup="menu"
+              [attr.aria-expanded]="sessionMenuOpen()"
+              [attr.aria-controls]="sessionMenuOpen() ? 'terminal-session-actions' : null"
+              [title]="'terminal.sessionActions' | t"
+              [attr.aria-label]="('terminal.sessionActions' | t) + ' · ' + session().name"
+              (click)="$event.stopPropagation(); sessionMenuRequested.emit(paneSessionMenuBtn)"
+            >
+              <app-icon name="chevron-down" [size]="11" />
+            </button>
+          }
+          <button
+            type="button"
+            class="pane-action-btn"
+            data-testid="pane-fill-toggle"
+            [title]="'terminal.fillLayout' | t"
+            [attr.aria-label]="'terminal.fillLayout' | t"
+            (click)="$event.stopPropagation(); layoutFillRequested.emit(session().id)"
+          >
+            <app-icon name="square" [size]="11" />
+          </button>
+          <button
+            type="button"
+            class="pane-action-btn"
+            data-testid="pane-focus-toggle"
+            [title]="'terminal.maximize' | t"
+            [attr.aria-label]="'terminal.maximize' | t"
+            (click)="$event.stopPropagation(); focusModeRequested.emit(session().id)"
+          >
+            <app-icon name="maximize" [size]="11" />
+          </button>
+          <button
+            type="button"
+            class="pane-action-btn pane-close-btn"
+            data-testid="pane-close"
+            [title]="'terminal.close' | t"
+            [attr.aria-label]="'terminal.close' | t"
+            (click)="$event.stopPropagation(); closeRequested.emit({ terminalId: session().id, event: $event })"
+          >
+            <app-icon name="x" [size]="12" />
+          </button>
+        </div>
+      </div>
+    </header>
+  }
+  @if (commonAction(); as action) {
+    <app-common-action-terminal-controls
+      [action]="action"
+      [status]="session().status"
+      [busy]="commonActionBusy()"
+      [readOnly]="readOnly()"
+      (operationRequested)="commonActionRequested.emit({ terminalId: session().id, operation: $event })"
+    />
+  }
+  @if (!readOnly() && session().accountLogin) {
+    <app-account-login-code [session]="session()" (retryRequested)="accountLoginRetryRequested.emit($event)" />
+  }
+  @if (codexUpdates.current(session()); as update) {
+    <div class="runtime-alert codex-update" [class.is-failed]="update.phase === 'failed'" role="status">
+      <app-icon name="activity" [size]="14" />
+      <span>{{ update.message }}</span>
+      @if (update.phase === 'failed') {
+        <button
+          type="button"
+          class="btn btn-square btn-ghost btn-xs"
+          [attr.aria-label]="'terminal.closeNotice' | t"
+          [title]="'terminal.closeNotice' | t"
+          (click)="$event.stopPropagation(); codexUpdates.clear(session().id)"
+        >
+          <app-icon name="x" [size]="12" />
+        </button>
+      }
+    </div>
+  } @else if (connectionNotice() || runtimeNotice(); as notice) {
+    <div class="runtime-alert" role="alert">
+      <app-icon name="activity" [size]="13" />
+      <span>{{ notice }}</span>
+      @if (connectionNotice()) {
+        <button
+          type="button"
+          class="btn btn-ghost btn-xs"
+          [disabled]="connectingRuntime()"
+          (click)="$event.stopPropagation(); retryConnection()"
+        >
+          {{ 'terminal.retryConnection' | t }}
+        </button>
+      }
+      <button
+        type="button"
+        class="btn btn-square btn-ghost btn-xs"
+        [attr.aria-label]="'terminal.closeNotice' | t"
+        [title]="'terminal.closeNotice' | t"
+        (click)="$event.stopPropagation(); dismissRuntimeNotice()"
+      >
+        <app-icon name="x" [size]="12" />
+      </button>
+    </div>
+  }
+  <!--
+    The padding sits on this wrapper rather than on the element xterm is opened in: the fit
+    addon measures that element's computed height, which still carries its own padding, and
+    would count the inset as usable rows.
+  -->
+  <div
+    class="terminal-frame"
+    [class.is-switcher-sunk]="switcherStack().length > 0"
+    [class.is-peeking]="!!previewPage()"
+    [style.--stack-sink.px]="stackSinkPx()"
+  >
+    @if (switcherStack().length > 0) {
+      @let layers = stackLayers();
+      <div
+        class="terminal-stack-deck"
+        aria-hidden="true"
+        animate.leave="terminal-stack-exit"
+      >
+        @for (layer of layers; track layer.id; let idx = $index) {
+          <div
+            class="terminal-stack-card"
+            [class.is-focused]="layer.focused"
+            [class.is-cycled]="layer.cycled"
+            [style.--layer]="idx + 1"
+            [style.--layer-count]="layers.length"
+          >
+            <span class="stack-card-head">
+              <app-icon [name]="agentIcons[layer.agent]" [size]="11" />
+              <span class="stack-card-title">{{ layer.title }}</span>
+              @if (layer.tone !== 'neutral') {
+                <i class="stack-card-dot" [attr.data-tone]="layer.tone"></i>
+              }
+              @if (idx === layers.length - 1 && stackExtraCount() > 0) {
+                <span class="stack-card-more">+{{ stackExtraCount() }}</span>
+              }
+            </span>
+          </div>
+        }
+      </div>
+    }
+    @if (offeredName(); as name) {
+      <app-name-suggestion-bar
+        [name]="name"
+        (accepted)="suggestions.accept(session())"
+        (edited)="saveOfferedName($event)"
+        (declined)="suggestions.decline(session())"
+        (left)="focus()"
+      />
+    }
+    <div #terminal class="terminal-host" [class.touch-terminal-input]="touchInput" [attr.aria-label]="'terminal.aria' | t" [inert]="historyOpen()"></div>
+    @if (historyOpen()) {
+      <app-terminal-history [terminalId]="session().id" (closed)="closeHistory()" />
+    } @else if (remoteOutput && screenSync() !== 'ready' && !connectionNotice() && !runtimeNotice()) {
+      <div class="screen-sync" role="status" [class.is-loading]="screenSync() === 'loading'" [class.is-error]="screenSync() === 'failed'" (mousedown)="$event.stopPropagation()">
+        @if (screenSync() === 'failed') {
+          <span>{{ 'terminal.syncFailed' | t }}</span>
+          <button type="button" class="btn btn-ghost btn-sm" (click)="retryScreen()">
+            <app-icon name="refresh" [size]="13" />
+            {{ 'common.retry' | t }}
+          </button>
+        } @else {
+          <span class="terminal-startup-spinner" aria-hidden="true"></span>
+          <span>{{ (screenSync() === 'retrying' ? 'terminal.syncRetrying' : 'terminal.syncLoading') | t }}</span>
+        }
+      </div>
+    }
+    @if (previewPage(); as page) {
+      <app-terminal-card-preview
+        [page]="page"
+        [captureOrigin]="capturePreviewOrigin"
+        [style.--peek-font]="previewFontFamily()"
+        [style.--peek-font-size.px]="previewFontSize()"
+        animate.leave="terminal-card-preview-dismiss"
+      />
+    }
+    @if (imageUpload(); as upload) {
+      <div class="terminal-image-upload">
+        <div>
+          <span role="status">{{ (upload.phase === 'reading' ? 'terminal.imageReading' : 'terminal.imageSending') | t }}</span>
+          @if (upload.percent !== null) {
+            <span aria-hidden="true">{{ upload.percent }}%</span>
+          }
+        </div>
+        <progress
+          max="100"
+          [attr.value]="upload.percent"
+          [attr.aria-label]="(upload.phase === 'reading' ? 'terminal.imageReading' : 'terminal.imageSending') | t"
+        ></progress>
+      </div>
+    }
+    @if (startupVisible() && (session().status === 'STARTING' || session().status === 'RUNNING')) {
+      <div class="terminal-startup" role="status" aria-live="polite">
+        <span class="terminal-startup-spinner" aria-hidden="true"></span>
+        <span>{{ statusLabel('STARTING') }}</span>
+      </div>
+    }
+    <!--
+      Outside the host, so it neither scrolls with a grid wider than the phone nor catches the
+      touch handlers that turn a drag into scrolling. Only the active terminal gets one: that is
+      the one a press is meant for.
+    -->
+    @if (!historyOpen() && !readOnly() && quickKeysEnabled && active()) {
+      @defer (on immediate) {
+        <app-terminal-quick-keys
+          [agentType]="session().agentType"
+          (keyPressed)="sendQuickKey($event)"
+        />
+      }
+    }
+  </div>
+  @if (touchInput && !readOnly() && !session().accountLogin) {
+    <app-terminal-mobile-input
+      [agentType]="session().agentType"
+      [disabled]="mobileInputDisabled()"
+      [sendText]="sendMobileText"
+      [sendRaw]="sendMobileRaw"
+      [pasteImage]="remoteOutput ? pasteTerminalImage : null"
+      (focusout)="refitAfterMobileInputBlur()"
+      (quickKey)="sendQuickKey($event)"
+    />
+  }
+  <footer [class.touch-remote]="remoteOutput && touchInput">
+    <button
+      type="button"
+      class="terminal-path"
+      [disabled]="!canOpenDirectory"
+      [title]="('common.openInExplorer' | t) + ': ' + session().workingDirectory"
+      [attr.aria-label]="('common.openInExplorer' | t) + ': ' + session().workingDirectory"
+      (click)="openWorkingDirectory($event)"
+    >
+      {{ session().workingDirectory }}
+    </button>
+    @if (gitBranch(); as branch) {
+      <span>{{ branch }}</span>
+    }
+    @if (!readOnly() && !historyOpen() && pastedImages.items().at(-1); as latest) {
+      <button type="button" class="images-toggle" aria-haspopup="dialog"
+        [attr.aria-label]="('terminal.pastedImages' | t) + ' (' + pastedImages.items().length + ')'"
+        [title]="('terminal.pastedImages' | t) + ' (' + pastedImages.items().length + ')'"
+        (mousedown)="$event.stopPropagation()"
+        (pointerenter)="$event.pointerType === 'mouse' ? pastedImages.peek(latest, $event) : null"
+        (pointerleave)="pastedImages.hover.set(null)" (click)="pastedImages.open(latest)">
+        <img [src]="latest.src" alt="" draggable="false" />{{ pastedImages.items().length }}
+      </button>
+    }
+    @if (offersLinkPicker && runtimeReadyState() && !historyOpen() && !readOnly() && !session().accountLogin && workspaceId()) {
+      <button #linksButton type="button" class="links-toggle" aria-haspopup="menu"
+        [title]="'terminal.screenLinks' | t" [attr.aria-label]="'terminal.screenLinks' | t"
+        [attr.aria-expanded]="!!screenLinks()" (mousedown)="$event.stopPropagation()" (click)="toggleScreenLinks()">
+        <app-icon name="link" [size]="14" />{{ 'terminal.linksButton' | t }}
+      </button>
+      @if (screenLinks(); as links) {
+        <div class="terminal-links-menu" role="menu" [attr.aria-label]="'terminal.screenLinks' | t"
+          [appAnchoredMenu]="linksButton" (dismissed)="screenLinks.set(null)">
+          <div class="links-heading">
+            {{ 'terminal.screenLinks' | t }}
+            <button type="button" [attr.aria-label]="'common.close' | t" (click)="screenLinks.set(null)">
+              <app-icon name="x" [size]="14" />
+            </button>
+          </div>
+          @for (item of links; track $index) {
+            <button type="button" role="menuitem" (click)="openScreenLink(item)">
+              <app-icon [name]="item.link.kind === 'url' ? 'link' : 'file-text'" [size]="14" />
+              <bdi>{{ item.link.text }}@if (item.link.line) {:{{item.link.line}}:{{item.link.column}}}</bdi>
+            </button>
+          } @empty {
+            <p role="status">{{ 'terminal.screenLinksEmpty' | t }}</p>
+          }
+        </div>
+      }
+    }
+    @if (hasHistory() && !alternateScreen()) {
+      <button
+        #historyButton
+        type="button"
+        class="history-toggle"
+        [attr.aria-expanded]="historyOpen()"
+        (mousedown)="$event.stopPropagation()"
+        (click)="historyOpen() ? closeHistory() : openHistory()"
+      >
+        <app-icon name="history" [size]="13" />
+        {{ 'terminal.historyButton' | t }}
+      </button>
+    }
+    @if (remoteOutput && runtimeReadyState() && !historyOpen()) {
+      @let syncing = screenSync() === 'loading' || screenSync() === 'retrying';
+      <button
+        type="button"
+        class="screen-refresh"
+        [title]="'terminal.refreshScreen' | t"
+        [attr.aria-label]="'terminal.refreshScreen' | t"
+        [attr.aria-busy]="syncing"
+        [disabled]="syncing"
+        (mousedown)="$event.stopPropagation()"
+        (click)="retryScreen()"
+      >
+        <app-icon name="refresh" [size]="14" />
+        <span>{{ 'terminal.refreshScreen' | t }}</span>
+      </button>
+    }
+  </footer>
+</section>
+@if (visible() && !readOnly() && !historyOpen()) {
+  @if (pastedImages.selected()) {
+    <app-terminal-image-viewer [gallery]="pastedImages" />
+  } @else if (pastedImages.hover(); as hover) {
+    <app-terminal-image-hover [preview]="hover" />
+  }
+}

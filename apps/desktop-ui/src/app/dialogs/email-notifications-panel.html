@@ -1,0 +1,389 @@
+<section class="mail-panel" [attr.aria-busy]="!!busy()" data-testid="email-settings">
+  <header>
+    <div class="mark"><app-icon name="mail" [size]="20" /></div>
+    <div class="grow">
+      <h3>{{ 'Email notifications' }}</h3>
+      <p>
+        {{
+          'Email is sent directly by the host running your terminal.'
+        }}
+      </p>
+    </div>
+    @if (status(); as saved) {
+      @if (saved.profile) {
+        <span class="badge-state" [class.active]="active()">{{
+          active() ? 'On' : 'Paused'
+        }}</span>
+      }
+      <button
+        type="button"
+        class="refresh"
+        [disabled]="!!busy()"
+        (click)="reload()"
+        [attr.aria-label]="'Refresh status'"
+        [title]="'Refresh status'"
+      >
+        <app-icon name="refresh" [size]="14" />
+      </button>
+    }
+  </header>
+
+  @if (mode === 'preview') {
+    <p class="feedback">
+      {{
+        'Connect your mailbox in the desktop app or on a remote host.'
+      }}
+    </p>
+  } @else if (viewOnly()) {
+    <p class="feedback">
+      {{
+        'Email settings are hidden on read-only connections.'
+      }}
+    </p>
+  } @else if (status(); as saved) {
+    @if (!saved.masterEnabled) {
+      <div class="feedback warning">
+        <span class="grow">{{
+          'External notifications are paused. Email delivery is off.'
+        }}</span>
+        @if (mode === 'desktop') {
+          <button type="button" [disabled]="!!busy()" (click)="resume()">
+            {{ 'Resume all' }}
+          </button>
+        } @else {
+          <span>{{ 'Resume notifications on the host.' }}</span>
+        }
+      </div>
+    }
+    @if (!saved.profile || editing()) {
+      <form ngNativeValidate (ngSubmit)="bind(credential)" class="card-mail" autocomplete="off">
+        <fieldset [disabled]="!!busy()">
+          <legend>
+            {{ editing() ? 'Reconnect mailbox' : 'Connect mailbox' }}
+          </legend>
+          <div class="fields">
+            <label
+              >{{ 'Email address' }}
+              <input
+                name="email"
+                type="email"
+                maxlength="254"
+                required
+                autocomplete="off"
+                autocapitalize="off"
+                [ngModel]="draft().email"
+                (ngModelChange)="changeEmail($event)"
+                placeholder="name@qq.com"
+              />
+            </label>
+            <label
+              >{{ 'App password or authorization code' }}
+              <input
+                #credential
+                type="password"
+                required
+                autocomplete="new-password"
+                maxlength="1024"
+                (input)="secretChanged()"
+                [placeholder]="'Enter app password'"
+              />
+            </label>
+          </div>
+          <div class="helper">
+            @if (recognized()) {
+              <span class="valid"
+                ><app-icon name="check" [size]="13" /> {{ preset()?.name }} · {{ draft().host }} ·
+                {{ draft().port }} {{ draft().security.toUpperCase() }}</span
+              >
+            } @else if (needServer()) {
+              <span>{{
+                'Check your SMTP server details below.'
+              }}</span>
+            } @else {
+              <span>{{
+                'Automatic setup for QQ, NetEase, Gmail and iCloud.'
+              }}</span>
+            }
+            <details class="guide">
+              <summary>{{ 'Where do I find it?' }}</summary>
+              <p>
+                @switch (preset()?.name) {
+                  @case ('Gmail') {
+                    {{
+                      'Enable two-step verification in your Google Account and create an app password, if permitted.'
+                    }}
+                  }
+                  @case ('iCloud') {
+                    {{
+                      'Generate an app-specific password under Sign-In and Security in your Apple Account.'
+                    }}
+                  }
+                  @default {
+                    {{
+                      'In webmail settings, enable SMTP and generate an app password for email clients. Keep your web login password private.'
+                    }}
+                  }
+                }
+              </p>
+            </details>
+          </div>
+
+          <button
+            class="text-action"
+            type="button"
+            [attr.aria-expanded]="advanced() || needServer()"
+            (click)="advanced.set(!advanced())"
+            [hidden]="needServer()"
+          >
+            <app-icon [name]="advanced() ? 'chevron-up' : 'chevron-down'" [size]="13" />
+            {{ 'Advanced settings' }}
+            <span>· {{ 'Recipient and SMTP' }}</span>
+          </button>
+          @if (advanced() || needServer()) {
+            <div class="advanced">
+              <div class="fields">
+                <label
+                  >{{ 'Send notifications to' }}
+                  <input
+                    name="recipient"
+                    type="email"
+                    [ngModel]="draft().recipient"
+                    maxlength="254"
+                    (ngModelChange)="editProfile({ recipient: $event })"
+                    [placeholder]="draft().email || 'Defaults to sender'"
+                  />
+                </label>
+                <label
+                  >{{ 'SMTP username' }}
+                  <input
+                    name="username"
+                    [ngModel]="draft().username"
+                    (ngModelChange)="editProfile({ username: $event })"
+                    maxlength="254"
+                    [placeholder]="draft().email || 'Defaults to email'"
+                  />
+                </label>
+              </div>
+              <div class="fields smtp">
+                <label
+                  >{{ 'SMTP server' }}
+                  <input
+                    name="host"
+                    required
+                    [ngModel]="draft().host"
+                    (ngModelChange)="editProfile({ host: $event })"
+                    placeholder="smtp.example.com"
+                    maxlength="253"
+                  />
+                </label>
+                <label
+                  >{{ 'Encryption' }}
+                  <select
+                    name="security"
+                    [ngModel]="draft().security"
+                    (ngModelChange)="
+                      editProfile({ security: $event, port: $event === 'tls' ? 465 : 587 })
+                    "
+                  >
+                    <option value="tls">SSL/TLS</option>
+                    <option value="starttls">STARTTLS</option>
+                  </select>
+                </label>
+                <label
+                  >{{ 'Port' }}
+                  <input
+                    name="port"
+                    type="number"
+                    min="1"
+                    max="65535"
+                    required
+                    inputmode="numeric"
+                    [ngModel]="draft().port"
+                    (ngModelChange)="editProfile({ port: $event })"
+                  />
+                </label>
+              </div>
+            </div>
+          }
+          <div class="actions">
+            <p class="grow">
+              @if (draft().recipient.trim()) {
+                {{ 'Notifications go to ' }}{{ draft().recipient }}
+              } @else {
+                {{
+                  'Sends to yourself by default. Credentials stay on the host.'
+                }}
+              }
+            </p>
+            @if (editing()) {
+              <button type="button" (click)="edit(false)">{{ 'Cancel' }}</button>
+            }
+            <button class="primary-action" type="submit" [disabled]="!saved.masterEnabled">
+              <app-icon name="mail" [size]="15" />
+              {{
+                busy() === 'bind' ? 'Testing…' : 'Test and enable'
+              }}
+            </button>
+          </div>
+        </fieldset>
+      </form>
+    } @else {
+      <section class="card-mail">
+        <div class="row">
+          <div class="grow">
+            <strong>{{ saved.profile.recipient }}</strong>
+            <p>
+              {{ saved.profile.email !== saved.profile.recipient ? saved.profile.email + ' · ' : ''
+              }}{{ saved.profile.host }} · {{ saved.profile.port }}
+              {{ saved.profile.security.toUpperCase() }}
+            </p>
+          </div>
+          <button
+            class="switch"
+            type="button"
+            role="switch"
+            [attr.aria-label]="'Enable email notifications'"
+            [attr.aria-checked]="saved.preferences.enabled"
+            [disabled]="!!busy()"
+            (click)="change({ enabled: !saved.preferences.enabled })"
+          >
+            <i></i>
+          </button>
+        </div>
+        @if (saved.last; as last) {
+          <p [class.warning]="last.error">
+            {{ time(last.at) }} ·
+            {{
+              last.error
+                ? errorText(last.error)
+                : last.test
+                  ? 'Test sent'
+                  : last.linked
+                    ? 'Notification sent with a terminal link'
+                    : 'Notification sent'
+            }}
+          </p>
+        }
+        <div class="actions bound-actions">
+          <button
+            type="button"
+            [disabled]="!!busy() || !saved.masterEnabled"
+            (click)="request({ action: 'test' })"
+          >
+            {{
+              busy() === 'test' ? 'Sending…' : 'Send test email'
+            }}
+          </button>
+          <button type="button" [disabled]="!!busy()" (click)="edit(true)">
+            {{ 'Reconnect' }}
+          </button>
+          <button
+            type="button"
+            class="remove"
+            [disabled]="!!busy()"
+            (click)="confirmRemoval.set(true)"
+          >
+            {{ 'Disconnect' }}
+          </button>
+        </div>
+        @if (confirmRemoval()) {
+          <div class="feedback warning" role="alert">
+            <span class="grow">{{
+              'This removes the credential and revokes quick links.'
+            }}</span>
+            <button type="button" [disabled]="!!busy()" (click)="confirmRemoval.set(false)">
+              {{ 'Cancel' }}
+            </button>
+            <button
+              type="button"
+              class="remove"
+              [disabled]="!!busy()"
+              (click)="request({ action: 'unbind' })"
+            >
+              {{ 'Disconnect now' }}
+            </button>
+          </div>
+        }
+      </section>
+    }
+    @if (error() || message()) {
+      <div class="feedback" [class.failure]="!!error()" [attr.role]="error() ? 'alert' : 'status'">
+        <app-icon [name]="error() ? 'triangle-alert' : 'check'" [size]="15" />
+        {{ error() || message() }}
+      </div>
+    }
+    @if (!editing()) {
+      <section class="card-mail options">
+        <strong>{{ 'Notify me about' }}</strong>
+        <div class="events">
+          @for (event of events; track event.key) {
+            <button
+              type="button"
+              class="option"
+              role="checkbox"
+              [attr.aria-checked]="saved.preferences[event.key]"
+              [disabled]="!!busy()"
+              (click)="toggle(event.key)"
+            >
+              <i>
+                @if (saved.preferences[event.key]) {
+                  <app-icon name="check" [size]="13" />
+                }</i
+              >{{ event.en }}
+            </button>
+          }
+        </div>
+        <div class="row link-row">
+          <div class="grow">
+            <strong>{{ 'Include a quick reply link' }}</strong>
+            <p>
+              {{
+                'Anyone with this single-use link can operate the terminal for up to 15 minutes. Do not forward it.'
+              }}
+            </p>
+          </div>
+          <button
+            class="switch"
+            type="button"
+            role="switch"
+            [attr.aria-label]="'Include terminal link'"
+            [attr.aria-checked]="saved.preferences.includeLink"
+            [disabled]="!!busy()"
+            (click)="change({ includeLink: !saved.preferences.includeLink })"
+          >
+            <i></i>
+          </button>
+        </div>
+        @if (saved.preferences.includeLink) {
+          <p class="link-note">
+            <app-icon name="link" [size]="14" />
+            @if (saved.origin) {
+              {{ 'Active terminals use ' }}{{ saved.origin }}
+            } @else {
+              {{
+                'Notifications only for now. Enable LAN HTTPS or a secure relay to include links to running terminals.'
+              }}
+            }
+          </p>
+          @if (!saved.origin && saved.profile && mode === 'desktop') {
+            <button
+              type="button"
+              class="text-action"
+              [disabled]="!!busy()"
+              (click)="remoteRequested.emit()"
+            >
+              <app-icon name="devices" [size]="14" />
+              {{ 'Set up remote access' }}
+            </button>
+          }
+        }
+      </section>
+    }
+  } @else if (error()) {
+    <div class="feedback failure" role="alert">
+      {{ error() }} <button type="button" (click)="reload()">{{ 'Retry' }}</button>
+    </div>
+  } @else {
+    <p role="status">{{ 'Loading email settings…' }}</p>
+  }
+</section>

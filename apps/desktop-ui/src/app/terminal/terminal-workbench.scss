@@ -1,0 +1,142 @@
+:host {
+  container: terminal-workbench / size;
+  display: block;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+:host:has(.terminal-grid.docked) {
+  pointer-events: none;
+}
+
+.terminal-grid.docked {
+  // The dock owns the single outline around each tab strip, toolbar and terminal.
+  --panel-border-width: 0px;
+  --panel-radius: 0px;
+  --panel-shadow: none;
+  --panel-top-glow-opacity: 0;
+  display: block;
+  position: relative;
+  padding: 0;
+  background: transparent;
+
+  > .terminal-cell {
+    border-radius: var(--terminal-cell-radius, 0);
+    position: absolute;
+    width: auto;
+    height: auto;
+    pointer-events: auto;
+  }
+}
+
+.terminal-grid {
+  display: grid;
+  height: 100%;
+  min-height: 0;
+  gap: 6px;
+  padding: 6px;
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: color-mix(in oklab, var(--surface-0) 72%, var(--surface-inset));
+
+  // Only the visible session gets controls. The PTY view stays mounted when tabs move.
+  .terminal-cell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+
+    &[hidden] { display: none; }
+    > app-terminal-panel, > .restore-pane { flex: 1 1 0; }
+  }
+
+  .restore-pane {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    padding: 12px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    overflow: auto;
+    color: var(--text-muted);
+    font-size: 12px;
+    background: var(--surface-inset);
+    border: 1px solid var(--border);
+    border-radius: var(--panel-radius, 8px);
+    cursor: pointer;
+
+    strong {
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text);
+    }
+
+    .restore-retry, &:hover, &:focus-visible {
+      color: var(--accent);
+    }
+  }
+
+  &[data-layout='single'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  &[data-layout='columns'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  &[data-layout='rows'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  &[data-layout='grid'] {
+    grid-template-columns: repeat(var(--terminal-columns, 2), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--terminal-rows, 2), minmax(0, 1fr));
+  }
+
+  &[data-visible-count='1'] {
+    --panel-border-width: 0px;
+    --panel-radius: 0px;
+    --panel-shadow: none;
+    --panel-top-glow-opacity: 0;
+    gap: 0;
+    padding: 0;
+    &:not(.docked) { background: var(--surface-inset); }
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+@container terminal-workbench (max-height: 448px) and (min-width: 721px) {
+  .terminal-grid[data-layout='rows'],
+  .terminal-grid[data-layout='grid'] {
+    grid-template-columns: repeat(var(--terminal-count, 1), minmax(280px, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+}
+
+@container terminal-workbench (max-width: 720px) {
+  .terminal-grid[data-layout='columns'],
+  .terminal-grid[data-layout='grid'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(var(--terminal-count, 1), minmax(160px, 1fr));
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .terminal-grid[data-visible-count='1'] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: hidden;
+  }
+}

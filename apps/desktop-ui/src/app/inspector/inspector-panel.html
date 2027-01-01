@@ -1,0 +1,367 @@
+<aside class="inspector bg-base-200" [attr.aria-label]="'inspector.title' | t">
+  <header class="inspector-heading" data-tauri-drag-region="deep">
+    <button
+      type="button"
+      class="rail-collapse"
+      [title]="'inspector.collapse' | t"
+      [attr.aria-label]="'inspector.collapse' | t"
+      (click)="collapseRequested.emit()"
+    >
+      <app-icon name="panel-close" [size]="15" />
+    </button>
+    <strong>{{ (tabbed() && workspace()?.name) || ('inspector.title' | t) }}</strong>
+    <app-floating-widget-toggle
+      class="inspector-floating-toggle"
+      [compact]="true"
+      testId="inspector-floating-widget-toggle"
+      (failed)="floatingWidgetFailed.emit($event)"
+    />
+    <ng-content select="[inspector-window-controls]" />
+  </header>
+
+  <div class="inspector-body">
+    <!-- Overview stays open: the one Agent in front of the user and the numbers worth a glance. -->
+    <section class="overview">
+      @if (activeTerminal(); as terminal) {
+        @let status = restore.state(terminal) === 'failed' ? 'FAILED' : terminal.status;
+        <div class="overview-card" [attr.data-status]="status">
+          <div class="overview-agent" [attr.data-status]="status">
+            <span class="agent-avatar" [attr.data-agent]="terminal.agentType">
+              <app-icon [name]="agentIcon(terminal.agentType)" [size]="15" />
+            </span>
+            <span class="overview-id">
+              <strong>{{ terminal.name }}</strong>
+              <small>{{ terminal.model }}</small>
+            </span>
+            <span class="state badge" [attr.data-status]="status">
+              <i></i>{{ restore.statusMeta(terminal).labelKey | t }}
+            </span>
+          </div>
+          <div class="overview-stats">
+            <button
+              type="button"
+              class="stat stat-kpi"
+              [class.alerting]="overviewQuota()?.alerting"
+              [title]="'quota.title' | t"
+              (click)="openSection('quota')"
+            >
+              <small>{{ 'inspector.statQuota' | t }}</small>
+              <b>{{ overviewQuota() ? overviewQuota()!.remaining + '%' : '—' }}</b>
+            </button>
+            <button
+              type="button"
+              class="stat stat-kpi"
+              [disabled]="!repository()?.available"
+              [title]="'git.openFull' | t"
+              (click)="gitRequested.emit()"
+            >
+              <small>{{ 'inspector.statChanges' | t }}</small>
+              <b>{{ repository()?.available ? changeCount() : '—' }}</b>
+            </button>
+            <div class="stat stat-kpi">
+              <small>{{ 'inspector.statAgents' | t }}</small>
+              <b [class.has-running]="runningAgentCount() > 0">{{ runningAgentCount() }}</b>
+            </div>
+            <div class="stat stat-branch-row">
+              <app-icon class="branch-icon" name="git-branch" [size]="11" />
+              <small>{{ 'inspector.statBranch' | t }}</small>
+              <b class="stat-branch" [title]="overviewBranch()">{{ overviewBranch() || '—' }}</b>
+            </div>
+          </div>
+        </div>
+      } @else {
+        <p class="inline-empty">{{ 'inspector.noActiveAgents' | t }}</p>
+      }
+    </section>
+
+    <!-- 会话详情 -->
+    @if (activeTerminal(); as terminal) {
+      <section class="collapsible">
+        <button
+          type="button"
+          class="section-toggle"
+          [attr.aria-expanded]="isOpen('details')"
+          [attr.data-section]="'details'"
+          (click)="toggleSection('details')"
+        >
+          <app-icon
+            name="chevron-down"
+            [size]="12"
+            class="chevron"
+            [class.open]="isOpen('details')"
+          />
+          <app-icon name="info" [size]="12" class="section-icon" />
+          <span class="section-title">{{ 'inspector.sessionDetails' | t }}</span>
+        </button>
+        @if (isOpen('details')) {
+          <div class="section-body">
+            <!-- Agent name and model already live in the overview block at the top of the
+                 panel; only the pieces that change once the session is created are kept here. -->
+            <dl>
+              @if (activeAccountName(); as account) {
+                <div>
+                  <dt>{{ 'inspector.account' | t }}</dt>
+                  <dd>{{ account }}</dd>
+                </div>
+              }
+              <div>
+                <dt>{{ 'inspector.sessionBranch' | t }}</dt>
+                <dd>{{ terminal.branch }}</dd>
+              </div>
+              <div>
+                <dt>{{ 'inspector.session' | t }}</dt>
+                <dd>{{ terminal.nativeSessionId ?? ('inspector.newSession' | t) }}</dd>
+              </div>
+            </dl>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- 代码变更 -->
+    @if (repository()?.available) {
+      <section class="collapsible">
+        <button
+          type="button"
+          class="section-toggle"
+          [attr.aria-expanded]="isOpen('changes')"
+          [attr.data-section]="'changes'"
+          (click)="toggleSection('changes')"
+        >
+          <app-icon
+            name="chevron-down"
+            [size]="12"
+            class="chevron"
+            [class.open]="isOpen('changes')"
+          />
+          <app-icon name="git-branch" [size]="12" class="section-icon" />
+          <span class="section-title">{{ 'git.sidebarTitle' | t }}</span>
+          <span class="section-count">{{ changeCount() }}</span>
+        </button>
+        @if (isOpen('changes')) {
+          <div class="section-body git-session-panel">
+            <button type="button" class="git-session-summary" (click)="gitRequested.emit()">
+              <span>
+                <app-icon name="git-branch" [size]="12" />
+                <strong>{{ repository()?.branch }}</strong>
+              </span>
+              <em>{{ 'git.openFull' | t }}</em>
+            </button>
+            <div class="git-session-files">
+              @for (change of recentCodeChanges(); track change.path) {
+                <button type="button" [title]="change.path" (click)="gitRequested.emit(change)">
+                  <b [attr.data-status]="repositoryChangeStatus(change)">
+                    {{ repositoryChangeStatus(change) }}
+                  </b>
+                  <span>{{ change.path }}</span>
+                  @if (change.preExisting) {
+                    <i>{{ 'git.preExisting' | t }}</i>
+                  }
+                </button>
+              } @empty {
+                <p class="git-session-clean">
+                  <app-icon name="check" [size]="13" />{{ 'git.clean' | t }}
+                </p>
+              }
+              @if (changeCount() > recentCodeChanges().length) {
+                <button type="button" class="git-session-more" (click)="gitRequested.emit()">
+                  {{ 'git.moreChanges' | t: { count: changeCount() - recentCodeChanges().length } }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+      </section>
+    }
+
+    <!-- 供应商余量 -->
+    <section class="collapsible">
+      <button
+        type="button"
+        class="section-toggle"
+        [attr.aria-expanded]="isOpen('quota')"
+        [attr.data-section]="'quota'"
+        (click)="toggleSection('quota')"
+      >
+        <app-icon name="chevron-down" [size]="12" class="chevron" [class.open]="isOpen('quota')" />
+        <app-icon name="gauge" [size]="12" class="section-icon" />
+        <span class="section-title">{{ 'quota.title' | t }}</span>
+        @if (overviewQuota(); as quota) {
+          <span class="section-count" [class.alerting]="quota.alerting"
+            >{{ quota.remaining }}%</span
+          >
+        }
+      </button>
+      @if (isOpen('quota')) {
+        <div class="section-body quota-panel" [attr.aria-busy]="quotaLoading()">
+          <div class="quota-actions">
+            <button
+              type="button"
+              class="quota-scope-toggle"
+              [attr.aria-pressed]="showAllQuotas()"
+              (click)="toggleQuotaScope()"
+            >
+              {{ (showAllQuotas() ? 'quota.showCurrent' : 'quota.showAll') | t }}
+            </button>
+            <button
+              type="button"
+              class="quota-refresh"
+              [class.busy]="quotaLoading()"
+              [disabled]="quotaLoading()"
+              (click)="refreshQuotas.emit()"
+            >
+              <app-icon name="refresh" [size]="12" />
+              {{ (quotaLoading() ? 'quota.refreshing' : 'quota.refresh') | t }}
+            </button>
+          </div>
+          @for (row of quotaRows(); track row.quota.profileId) {
+            <article class="quota-row" [class.unavailable]="row.quota.diagnostic">
+              <header>
+                <span class="quota-provider-mark" aria-hidden="true">
+                  {{ row.quota.provider.slice(0, 2) }}
+                </span>
+                <div class="quota-provider-copy">
+                  <strong [title]="row.quota.profileName">{{ row.quota.profileName }}</strong>
+                  @if (row.quota.provider !== row.quota.profileName) {
+                    <small>{{ row.quota.provider }}</small>
+                  }
+                </div>
+              </header>
+              @for (line of row.entries; track line.entry.label) {
+                <div class="quota-entry" [class.alerting]="line.alerting">
+                  <div class="quota-entry-head">
+                    <span class="quota-entry-label">{{ quotaLabel(line.entry.label) }}</span>
+                    <span class="quota-entry-amount">
+                      <small>{{ 'quota.remaining' | t }}</small>
+                      <b>{{ formatAmount(line.entry, line.entry.remaining) }}</b>
+                    </span>
+                  </div>
+                  @if (line.entry.percent !== undefined) {
+                    <div
+                      class="quota-meter"
+                      role="progressbar"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      [attr.aria-label]="line.entry.label"
+                      [attr.aria-valuenow]="meterValue(line.entry.percent)"
+                      [attr.aria-valuetext]="usedLabel(line.entry.percent)"
+                    >
+                      <span [style.width.%]="meterValue(line.entry.percent)"></span>
+                    </div>
+                  }
+                  <div class="quota-entry-meta">
+                    <small>
+                      @if (line.entry.percent !== undefined) {
+                        {{ usedLabel(line.entry.percent) }}
+                      }
+                      @if (line.entry.percent !== undefined && line.entry.total !== undefined) {
+                        ·
+                      }
+                      @if (line.entry.total !== undefined) {
+                        {{ 'quota.of' | t }} {{ formatAmount(line.entry, line.entry.total) }}
+                      }
+                    </small>
+                    @if (line.entry.resetsAt) {
+                      <small class="quota-reset" [title]="resetTooltip(line.entry.resetsAt)">
+                        <app-icon name="history" [size]="11" />
+                        {{ resetLabel(line.entry.resetsAt) }}
+                      </small>
+                    }
+                  </div>
+                </div>
+              }
+              @if (row.quota.diagnostic) {
+                <div class="quota-unavailable">
+                  <app-icon name="triangle-alert" [size]="13" />
+                  <span>{{ quotaDiagnostic(row.quota.diagnostic) }}</span>
+                </div>
+              } @else {
+                <small class="quota-checked">
+                  <app-icon name="history" [size]="11" />
+                  {{ 'quota.checkedAt' | t }} {{ checkedLabel(row.quota.checkedAt) }}
+                </small>
+              }
+            </article>
+          } @empty {
+            @if (quotaLoading()) {
+              <p class="quota-empty" role="status">{{ 'quota.refreshing' | t }}</p>
+            } @else {
+              <div class="quota-empty" role="status">
+                <strong>
+                  {{
+                    (showAllQuotas() ? 'quota.none' : 'quota.currentNone') | t
+                  }}
+                </strong>
+                <button
+                  type="button"
+                  class="quota-empty-action"
+                  (click)="openSettingsRequested.emit('models')"
+                >
+                  <app-icon name="play" [size]="12" />
+                  {{ 'quota.openModels' | t }}
+                </button>
+              </div>
+            }
+          }
+        </div>
+      }
+    </section>
+
+    <!-- 最近活动 -->
+    <section class="collapsible">
+      <button
+        type="button"
+        class="section-toggle"
+        [attr.aria-expanded]="isOpen('activity')"
+        [attr.data-section]="'activity'"
+        (click)="toggleSection('activity')"
+      >
+        <app-icon
+          name="chevron-down"
+          [size]="12"
+          class="chevron"
+          [class.open]="isOpen('activity')"
+        />
+        <app-icon name="radio" [size]="12" class="section-icon" />
+        <span class="section-title">{{ 'inspector.recentActivity' | t }}</span>
+        <span class="section-count">{{ recentEvents().length }}</span>
+      </button>
+      @if (isOpen('activity')) {
+        <div class="section-body">
+          @for (event of recentEvents(); track event.eventKey) {
+            <div
+              class="event-row"
+              [class.attention]="
+                event.eventType === 'approval.required' ||
+                event.eventType === 'user.input.required' ||
+                event.eventType === 'agent.rate_limited'
+              "
+              [class.completed]="event.eventType === 'task.completed'"
+            >
+              <span
+                class="event-icon"
+                [class.success]="
+                  event.eventType === 'tool.completed' || event.eventType === 'task.completed'
+                "
+              >
+                <app-icon
+                  [name]="event.eventType === 'tool.completed' ? 'check' : 'radio'"
+                  [size]="12"
+                />
+              </span>
+              <span class="event-copy">
+                <span class="event-head">
+                  <strong>{{ eventLabel(event) }}</strong>
+                  <time [attr.datetime]="event.createdAt">{{ eventTime(event) }}</time>
+                </span>
+                <small>{{ eventDetail(event) }}</small>
+              </span>
+            </div>
+          } @empty {
+            <p class="inline-empty">{{ 'inspector.noEvents' | t }}</p>
+          }
+        </div>
+      }
+    </section>
+  </div>
+</aside>

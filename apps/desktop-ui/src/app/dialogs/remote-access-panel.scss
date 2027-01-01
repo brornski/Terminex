@@ -1,0 +1,441 @@
+/*
+   Remote access panel.
+
+   Only the pieces the shared settings styles do not already provide live here; layout, form
+   controls and button variants come from agent-dialog.scss, and the section headings, hints and
+   intro band are the same global classes the network tab uses.
+   --------------------------------------------------------------------------- */
+
+.remote-panel {
+  min-width: 0;
+}
+
+.remote-loading,
+.remote-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--ui-text-10);
+  line-height: 1.55;
+}
+
+.remote-loading {
+  padding: 24px 0;
+  text-align: center;
+}
+
+/* Running / stopped / failed reads as colour and words, never colour alone. */
+.remote-state {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  background: var(--surface-2);
+  font-size: var(--ui-text-9);
+  font-weight: 600;
+
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentcolor;
+  }
+
+  &[data-state='running'],
+  &[data-state='connected'] {
+    border-color: color-mix(in oklab, var(--color-success) 42%, var(--border));
+    color: var(--color-success);
+    background: var(--success-soft);
+  }
+
+  /* A revoked link is not a warning to look at later: nothing reaches this machine until it is
+     joined again, which is the same dead end as a failed start. */
+  &[data-state='failed'],
+  &[data-state='error'],
+  &[data-state='revoked'] {
+    border-color: color-mix(in oklab, var(--color-error) 46%, var(--border));
+    color: var(--color-error);
+    background: var(--error-soft);
+  }
+}
+
+.remote-alert {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  font-size: var(--ui-text-10);
+  line-height: 1.5;
+
+  > span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &.error {
+    border-color: color-mix(in oklab, var(--color-error) 46%, var(--border));
+    color: var(--color-error);
+    background: var(--error-soft);
+  }
+
+  &.warning {
+    border-color: color-mix(in oklab, var(--color-warning) 46%, var(--border));
+    color: var(--color-warning);
+    background: var(--warning-soft);
+  }
+}
+
+.remote-notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  color: var(--text-secondary);
+  background: var(--surface-inset);
+  font-size: var(--ui-text-10);
+  line-height: 1.5;
+}
+
+/*
+   The master switch, set apart from the option below it: turning this off stops the service,
+   while HTTPS only changes how it listens. The device count belongs beside it because it is what
+   the switch is currently doing, not another field to fill in.
+   --------------------------------------------------------------------------- */
+.dev-ports {
+  .port-entry, .port-grants {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .port-entry label, .port-grants button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-inline: 9px;
+    min-height: 32px;
+    border: 1px solid var(--border);
+    background: var(--surface-inset);
+    border-radius: 7px;
+    font-size: var(--ui-text-12);
+    color: var(--text-secondary);
+  }
+  .port-entry label:focus-within { border-color: var(--accent); }
+  .port-entry input {
+    border: 0;
+    width: 55px;
+    min-width: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--text);
+    outline: none;
+  }
+  span { font-variant-numeric: tabular-nums; }
+  .port-grants button:hover, .port-error { color: var(--color-danger); }
+  .port-grants button span { color: var(--accent); }
+}
+
+.remote-switch {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--surface-inset);
+
+  .field-hint {
+    margin-top: 5px;
+  }
+}
+
+.remote-runtime {
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+  font: var(--ui-text-10)/1.4 var(--mono);
+  white-space: nowrap;
+}
+
+/*
+   Where to listen is one setting, so its two fields sit together at the left. Stretched across
+   the dialog they ended up at opposite edges, with a port field wide enough for a paragraph.
+   --------------------------------------------------------------------------- */
+.remote-fields {
+  margin-top: 16px;
+  // Without this the labels stretch to the taller cell — the one carrying the port hint — and a
+  // grid label stretches its own rows with it, leaving the select several pixels deeper than the
+  // input beside it.
+  align-items: start;
+  justify-content: start;
+  gap: 12px 16px;
+  grid-template-columns: 300px 150px;
+}
+
+/*
+   The apply button shares the row with the last option instead of standing alone under an empty
+   band — the form is a narrow column now, and a primary action far from what it applies is one
+   more thing to look for.
+   --------------------------------------------------------------------------- */
+.remote-apply {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 16px;
+
+  .editor-actions {
+    flex: 0 0 auto;
+    margin-top: 0;
+  }
+}
+
+/* A flex child will not shrink below its text without this, and the hint is a full sentence. */
+.remote-tls {
+  min-width: 0;
+}
+
+.remote-dirty {
+  flex: 0 0 auto;
+  color: var(--color-warning);
+  font-size: var(--ui-text-9);
+}
+
+/*
+   Joining a relay.
+
+   The fields keep the same narrow column as the listening options above them: a settings form
+   that stretches the full dialog width leaves a URL box wide enough for a paragraph.
+   --------------------------------------------------------------------------- */
+.remote-relay-fields {
+  margin-top: 12px;
+  align-items: start;
+  justify-content: start;
+  gap: 12px 16px;
+  grid-template-columns: 340px 200px;
+}
+
+/* As wide as the two fields above it together, which fits a colon-separated SHA-256 on one line. */
+.remote-relay-fingerprint {
+  max-width: 556px;
+  margin-top: 12px;
+
+  input {
+    font-family: var(--mono);
+    font-variant-ligatures: none;
+  }
+}
+
+.remote-relay-method {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 14px;
+
+  > span {
+    color: var(--text-secondary);
+    font-size: var(--ui-text-11);
+    font-weight: 560;
+  }
+}
+
+.remote-relay-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 14px;
+}
+
+/* What the link is doing now, set apart from the fields the way the service switch is. */
+.remote-relay-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px 14px;
+  margin-top: 12px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--surface-inset);
+}
+
+.remote-relay-since {
+  color: var(--text-muted);
+  font-size: var(--ui-text-9);
+}
+
+.remote-relay-facts {
+  display: grid;
+  width: 100%;
+  gap: 8px 18px;
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+
+  > div {
+    display: grid;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  dt {
+    color: var(--text-muted);
+    font-size: var(--ui-text-9);
+  }
+
+  dd {
+    margin: 0;
+    color: var(--text-secondary);
+    font: var(--ui-text-10)/1.5 var(--mono);
+    overflow-wrap: anywhere;
+  }
+}
+
+.remote-relay-disconnect,
+.remote-relay-readonly {
+  margin-top: 12px;
+}
+
+/* The link and its QR code are two readings of the same address, so they sit side by side. */
+.remote-link {
+  display: grid;
+  align-items: start;
+  gap: 14px;
+  margin-top: 12px;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.remote-link-value {
+  display: grid;
+  min-width: 0;
+  align-content: start;
+  gap: 11px;
+}
+
+.remote-link-row {
+  display: grid;
+  // The link is one line at this width, so its button centres against it rather than sitting a
+  // few pixels proud of the bottom edge.
+  align-items: center;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+
+  code {
+    padding: 9px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-field);
+    background: var(--surface-inset);
+    font-size: var(--ui-text-10);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  button {
+    white-space: nowrap;
+  }
+}
+
+/* Scanners need real black on real white, so the code keeps its own colours in every theme. */
+.remote-qr {
+  display: grid;
+  width: 148px;
+  margin: 0;
+  justify-items: center;
+  gap: 7px;
+
+  /* The padding is the code's quiet zone: about four modules, which scanners need to lock on. */
+  svg {
+    width: 148px;
+    height: 148px;
+    padding: 16px;
+    border-radius: var(--radius-field);
+    background: #ffffff;
+  }
+
+  figcaption {
+    color: var(--text-muted);
+    font-size: var(--ui-text-9);
+    line-height: 1.4;
+    text-align: center;
+  }
+}
+
+.remote-token {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  code {
+    flex: 1;
+    min-width: 180px;
+    padding: 9px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-field);
+    background: var(--surface-inset);
+    font-size: var(--ui-text-10);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+}
+
+.remote-regenerate {
+  margin-top: 12px;
+}
+
+/* The inline confirmation block was lifted into the shared dialog stylesheet under
+ * `.inline-confirm` / `.inline-confirm-actions`. The remote panel markup was updated alongside it. */
+
+/* Both lists are short and unrelated to each other, so they read side by side and halve the scroll. */
+.remote-notes-grid {
+  display: grid;
+  gap: 0 20px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.remote-notes {
+  margin: 0;
+  padding-left: 16px;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-10);
+  line-height: 1.6;
+
+  li + li {
+    margin-top: 6px;
+  }
+}
+
+@media (max-width: 720px) {
+  .remote-link {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .remote-qr {
+    justify-self: start;
+  }
+
+  .remote-fields,
+  .remote-relay-fields,
+  .remote-notes-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .remote-apply {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .remote-switch {
+    flex-direction: column;
+    gap: 9px;
+  }
+}

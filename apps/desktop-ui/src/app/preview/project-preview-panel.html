@@ -1,0 +1,695 @@
+@let edit = editor();
+<header class="navigation-bar" [attr.aria-label]="'preview.nav' | t">
+  @if (useProjectTree()) {
+    <button
+      type="button"
+      class="browser-toggle"
+      [attr.aria-label]="'files.reveal' | t"
+      [title]="'files.reveal' | t"
+      data-testid="preview-reveal-in-tree"
+      (click)="revealRequested.emit()"
+    >
+      <app-icon name="folder-tree" [size]="15" /><span>{{ 'files.title' | t }}</span>
+    </button>
+  } @else {
+    <button
+      type="button"
+      class="browser-toggle"
+      [attr.aria-label]="(browserOpen() ? 'preview.hideDir' : 'preview.browseDir') | t"
+      [class.expanded]="browserOpen()"
+      [attr.aria-expanded]="browserOpen()"
+      [attr.aria-controls]="browserId()"
+      data-testid="preview-file-browser-toggle"
+      [title]="preview.directory()?.path || preview.file()?.path || preview.root()"
+      (click)="toggleBrowser()"
+    >
+      <app-icon name="folder" [size]="15" /><span>{{
+        (browserOpen() ? 'preview.hideDir' : 'preview.browseDir') | t
+      }}</span>
+    </button>
+  }
+  <form class="address" (ngSubmit)="navigate()">
+    <input
+      class="input input-sm"
+      [attr.aria-label]="'preview.addressLabel' | t"
+      [placeholder]="'preview.addressPlaceholder' | t"
+      spellcheck="false"
+      [title]="currentAddress()"
+      (keydown.escape)="resetAddress($event)"
+      [ngModel]="address()"
+      (ngModelChange)="address.set($event)"
+      name="address"
+    />
+    <button
+      type="submit"
+      class="address-submit"
+      [disabled]="!address().trim()"
+      [title]="'preview.openAddressTitle' | t"
+      [attr.aria-label]="'preview.openAddress' | t"
+    >
+      <app-icon name="arrow-right" [size]="15" />
+    </button>
+  </form>
+  @if (outsideProject()) {
+    <span
+      class="readonly-badge outside"
+      [title]="(edit?.available() ? 'files.outside' : 'files.outsideHint') | t"
+      data-testid="preview-outside"
+    >
+      {{ 'files.outside' | t }}
+      @if (!edit?.available()) { <span> · {{ 'files.readOnly' | t }}</span> }
+    </span>
+  } @else if (!edit?.available()) {
+    <span class="readonly-badge">{{ 'files.readOnly' | t }}</span>
+  }
+  <div class="header-actions">
+    @if (edit && edit.available()) {
+      @if (edit.editing()) {
+        <button type="button" class="mode-button editor-save" [disabled]="!edit.dirty() || edit.saving()"
+          data-testid="preview-save" aria-keyshortcuts="Control+S Meta+S"
+          [title]="('preview.save' | t) + ' · Ctrl+S'" (click)="edit.save()">
+          @if (edit.dirty()) { <i aria-hidden="true"></i> }
+          {{ (edit.saving() ? 'preview.saving' : 'preview.save') | t }}
+        </button>
+        <button type="button" class="icon-button editor-finish" [disabled]="edit.saving()"
+          [attr.aria-label]="'preview.finishEdit' | t" [title]="'preview.finishEdit' | t"
+          (click)="finishEdit()"><app-icon name="check" [size]="15" /></button>
+      } @else if (preview.file()?.kind !== 'markdown') {
+        <button type="button" class="mode-button editor-begin" data-testid="preview-edit"
+          (click)="beginEdit()" [attr.aria-label]="'preview.edit' | t" [title]="'preview.edit' | t">
+          <app-icon name="edit" [size]="14" /><span>{{ 'preview.edit' | t }}</span>
+        </button>
+      }
+    }
+    <button
+      type="button"
+      class="icon-button"
+      [attr.aria-label]="(developmentUrl() ? 'devPreview.refresh' : 'preview.refresh') | t"
+      [title]="(developmentUrl() ? 'devPreview.refresh' : 'preview.refreshTitle') | t"
+      [disabled]="
+        edit?.saving() || preview.loading() ||
+        preview.listing() ||
+        development()?.loading() ||
+        (browserDemo && !!developmentUrl())
+      "
+      (click)="refresh()"
+    >
+      <app-icon name="refresh" [size]="15" />
+    </button>
+    <button
+      type="button"
+      class="icon-button"
+      [attr.aria-label]="'preview.close' | t"
+      [title]="'preview.closeTitle' | t"
+      [disabled]="edit?.saving()"
+      (click)="preview.close()"
+    >
+      <app-icon name="x" [size]="15" />
+    </button>
+  </div>
+</header>
+@if (edit && (edit.conflict() || edit.error())) {
+  <div class="notice error editor-error" role="alert">
+    <app-icon name="triangle-alert" [size]="15" />
+    <span>{{ edit.error() || ('preview.conflict' | t) }}</span>
+    <div>
+      @if (edit.conflict()) {
+        <button type="button" (click)="openInNewTab()">{{ 'preview.diskVersion' | t }}</button>
+        <button type="button" (click)="refresh()">{{ 'preview.reloadDisk' | t }}</button>
+      } @else {
+        <button type="button" (click)="edit.save()" [disabled]="edit.saving()">{{ 'common.retry' | t }}</button>
+      }
+    </div>
+  </div>
+}
+@if (edit && edit.pending()) {
+  <dialog #confirmation class="editor-confirm" [attr.aria-label]="'preview.unsaved' | t"
+    (cancel)="$event.preventDefault(); edit.resolve('cancel')" (keydown.escape)="$event.stopPropagation()">
+    <h3>{{ 'preview.unsaved' | t }}</h3>
+    <p>{{ currentAddress() }}</p>
+    <div>
+      <button autofocus type="button" class="mode-button" [disabled]="edit.saving()"
+        (click)="edit.resolve('cancel')">{{ 'common.cancel' | t }}</button>
+      <button type="button" class="text-button discard" [disabled]="edit.saving()"
+        (click)="edit.resolve('discard')">{{ 'preview.discard' | t }}</button>
+      @if (!edit.conflict()) {
+        <button type="button" class="mode-button editor-save" [disabled]="edit.saving()"
+          (click)="edit.resolve('save')">{{ (edit.saving() ? 'preview.saving' : 'preview.save') | t }}</button>
+      }
+    </div>
+  </dialog>
+}
+@if (preview.error()) {
+  <div class="notice error" role="alert">
+    <app-icon name="triangle-alert" [size]="15" /><span>{{ preview.error() }}</span>
+    @if (preview.failedPath()) {
+      <button type="button" (click)="refresh()">{{ 'preview.retry' | t }}</button
+      ><button type="button" (click)="external()">{{ 'preview.openExternal' | t }}</button>
+    }
+  </div>
+}
+@if (session()?.refreshError(); as reason) {
+  <div class="notice error" role="status" [title]="reason">
+    <app-icon name="triangle-alert" [size]="15" /><span>{{ 'preview.stale' | t }}</span>
+    <button type="button" [disabled]="edit?.editing()" (click)="session()?.refreshFile()">{{ 'preview.retry' | t }}</button>
+  </div>
+}
+@if (message()) {
+  <p class="notice" role="status">{{ message() }}</p>
+}
+<div class="preview-layout">
+  @if (browserOpen() && !useProjectTree()) {
+    <aside [id]="browserId()" class="file-browser" [attr.aria-label]="'preview.browseFiles' | t">
+      <div class="browser-heading">
+        <strong>{{ 'preview.currentDir' | t }}</strong>
+        <div class="browser-actions">
+          <button
+            type="button"
+            class="icon-button"
+            [attr.aria-label]="'preview.projectRoot' | t"
+            [title]="'preview.projectRoot' | t"
+            (click)="browse()"
+          >
+            <app-icon name="folder" [size]="14" /></button
+          ><button
+            type="button"
+            class="icon-button"
+            [attr.aria-label]="'preview.parentDir' | t"
+            [title]="'preview.parentDir' | t"
+            [disabled]="atRoot()"
+            (click)="browse(parent())"
+          >
+            <app-icon name="arrow-up" [size]="14" /></button
+          ><button
+            type="button"
+            class="icon-button"
+            [attr.aria-label]="'preview.refreshDir' | t"
+            [title]="'preview.refreshDir' | t"
+            [disabled]="preview.listing()"
+            (click)="browse(preview.directory()?.path)"
+          >
+            <app-icon name="refresh" [size]="14" />
+          </button>
+        </div>
+      </div>
+      <nav class="breadcrumbs" [attr.aria-label]="'preview.currentDir' | t">
+        @for (crumb of breadcrumbs(); track crumb.path; let last = $last) {
+          <button
+            type="button"
+            [title]="crumb.path"
+            [attr.aria-current]="last ? 'location' : null"
+            (click)="browse(crumb.path)"
+          >
+            {{ crumb.name }}
+          </button>
+          @if (!last && !crumb.name.endsWith('/')) {
+            <span aria-hidden="true">/</span>
+          }
+        }
+      </nav>
+      <label class="file-filter"
+        ><app-icon name="search" [size]="13" /><input
+          type="search"
+          [attr.aria-label]="'preview.filterFilesLabel' | t"
+          [placeholder]="'preview.filterFilesPlaceholder' | t"
+          [ngModel]="fileFilter()"
+          (ngModelChange)="fileFilter.set($event)"
+      /></label>
+      <div class="directory-entries" [attr.aria-busy]="preview.listing()">
+        @if (preview.listing()) {
+          <p class="browser-notice" role="status">
+            <span class="loading loading-spinner loading-xs"></span>{{ 'preview.loadingDir' | t }}
+          </p>
+        }
+        @for (entry of filteredEntries(); track entry.path) {
+          <div class="entry-row" [class.active]="entry.path === preview.file()?.path">
+            <button
+              type="button"
+              class="file-entry"
+              [title]="entry.path"
+              [disabled]="preview.listing()"
+              [attr.aria-current]="entry.path === preview.file()?.path ? 'page' : null"
+              (click)="open(entry.path, entry.directory)"
+            >
+              <app-icon [name]="entry.directory ? 'folder' : 'terminal'" [size]="14" /><span>{{
+                entry.name
+              }}</span>
+              @if (entry.directory) {
+                <app-icon name="arrow-right" [size]="11" />
+              }
+            </button>
+            @if (!entry.directory) {
+              <button
+                type="button"
+                class="entry-new-tab icon-button"
+                [attr.aria-label]="'preview.openInNewTabPrefix' | t: { name: entry.name }"
+                [title]="'preview.openInNewTab' | t"
+                [disabled]="preview.listing()"
+                (click)="openInNewTab(entry.path)"
+              >
+                <app-icon name="plus" [size]="12" />
+              </button>
+            }
+          </div>
+        } @empty {
+          @if (!preview.listing()) {
+            <div class="browser-empty">
+              <p>{{ (fileFilter() ? 'preview.noMatchingFiles' : 'preview.emptyDir') | t }}</p>
+              @if (fileFilter()) {
+                <button type="button" (click)="fileFilter.set('')">
+                  {{ 'preview.clearFilter' | t }}
+                </button>
+              } @else if (!preview.directory()) {
+                <button type="button" (click)="browse()">
+                  {{ 'preview.loadProjectDir' | t }}
+                </button>
+              }
+            </div>
+          }
+        }
+      </div>
+      <div class="directory-summary">
+        <span>{{
+          'preview.entryCount'
+            | t: { shown: filteredEntries().length, total: preview.directory()?.entries?.length ?? 0 }
+        }}</span
+        ><small>{{ 'preview.currentDir' | t }}</small>
+      </div>
+      @if (preview.directory()?.truncated) {
+        <p class="browser-notice">{{ 'preview.dirTruncated' | t }}</p>
+      }
+    </aside>
+  }
+  <main class="preview-content" [attr.aria-busy]="preview.loading()">
+    @if (preview.loading()) {
+      <div class="loading-state" role="status">
+        <span class="loading loading-spinner loading-sm"></span
+        ><span>{{ 'preview.loadingFile' | t }}</span>
+      </div>
+    }
+    @if (preview.file(); as file) {
+      <div class="file-heading">
+        <app-preview-path
+          [path]="file.path"
+          [root]="preview.root()"
+          [outsideProject]="!!file.outsideProject"
+          [workspaceId]="preview.workspaceId()"
+          (openRequested)="openInNewTab($event)"
+        />
+        <div class="file-tools">
+          <button
+            type="button"
+            class="text-button reference-action"
+            data-testid="preview-insert-reference"
+            [attr.aria-label]="'files.reference' | t"
+            [disabled]="!target() || !mention()"
+            [title]="
+              target()
+                ? mention()
+                  ? ('files.insertHint' | t: { name: target()!.name }) + ' · ' + mention()
+                  : ('files.badReference' | t)
+                : ('files.noAgent' | t)
+            "
+            (mousedown)="$event.preventDefault()"
+            (click)="insertReference()"
+          >
+            <app-icon name="terminal" [size]="14" />
+            <span>{{ 'files.reference' | t }}</span>
+            @if (fileReference()?.lines; as lines) {
+              <b>{{ lines }}</b>
+            }
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            aria-haspopup="menu"
+            [attr.aria-label]="'files.actions' | t"
+            [title]="'files.actions' | t"
+            (mousedown)="$event.preventDefault()"
+            (click)="showActions($event)"
+          >
+            <app-icon name="more" [size]="15" />
+          </button>
+          <button
+            type="button"
+            class="text-button copy-file-path"
+            (click)="copy('path')"
+            [attr.aria-label]="'preview.copyPath' | t"
+            [title]="'preview.copyPathTitle' | t"
+          >
+            <app-icon name="copy" [size]="14" />
+            <span>{{ 'preview.copyPath' | t }}</span></button
+          ><button
+            type="button"
+            class="icon-button"
+            [attr.aria-label]="'preview.openFileInNewTab' | t"
+            [title]="'preview.openInNewTab' | t"
+            (click)="openInNewTab()"
+          >
+            <app-icon name="plus" [size]="14" /></button
+          ><button
+            type="button"
+            class="icon-button"
+            [attr.aria-label]="'preview.openExternal' | t"
+            [title]="'preview.openExternalTitle' | t"
+            (click)="external()"
+          >
+            <app-icon name="external" [size]="14" />
+          </button>
+        </div>
+      </div>
+      @if (menu(); as actions) {
+        <app-file-actions
+          [context]="actions"
+          [root]="preview.root()"
+          (dismissed)="menu.set(null)"
+          (copyRequested)="copyText($event)"
+          (insertRequested)="insertRequested.emit($event)"
+        />
+      }
+      @if (file.kind === 'text' || file.kind === 'markdown') {
+        <div class="content-tools">
+          @if (file.kind === 'markdown' && edit?.available()) {
+            <div class="document-modes" role="group" [attr.aria-label]="'preview.documentMode' | t">
+              <button type="button" class="mode-button" data-testid="preview-read"
+                [attr.aria-pressed]="!sourceMode()" (click)="showDocument()">
+                <app-icon name="file-text" [size]="13" />{{ 'preview.rendered' | t }}
+              </button>
+              <button type="button" class="mode-button" data-testid="preview-edit"
+                [attr.aria-pressed]="documentMode() === 'source' && edit?.editing()" (click)="beginEdit()">
+                <app-icon name="edit" [size]="13" />{{ 'preview.edit' | t }}
+              </button>
+              <button type="button" class="mode-button" data-testid="preview-split"
+                [attr.aria-pressed]="documentMode() === 'split'" (click)="beginEdit(true)">
+                <app-icon name="columns" [size]="13" />{{ 'preview.split' | t }}
+              </button>
+            </div>
+          }
+          @if (file.kind === 'markdown' && !edit?.editing()) {
+            <button type="button" [class]="edit?.available() ? 'icon-button' : 'mode-button'"
+              [attr.aria-label]="(sourceMode() ? 'preview.readDoc' : 'preview.viewSource') | t"
+              [title]="(sourceMode() ? 'preview.readDoc' : 'preview.viewSource') | t"
+              [attr.aria-pressed]="sourceMode()" (click)="sourceMode() ? showDocument() : showSource()">
+              @if (edit?.available()) { <app-icon name="file-code" [size]="14" /> }
+              @else { {{ (sourceMode() ? 'preview.readDoc' : 'preview.viewSource') | t }} }
+            </button>
+          }
+          <div class="copy-tools">
+            <button
+              type="button"
+              class="text-button"
+              (mousedown)="$event.preventDefault()"
+              (click)="copy('all')"
+            >
+              {{
+                (file.kind === 'markdown' ? 'preview.copyAllSource' : 'preview.copyAllCode') | t
+              }}
+            </button>
+            @if (file.kind !== 'markdown' || sourceMode()) {
+              <button
+                type="button"
+                class="text-button"
+                (mousedown)="$event.preventDefault()"
+                (click)="copy('location')"
+              >
+                {{ 'preview.copyLocation' | t }}</button
+              ><button
+                type="button"
+                class="text-button"
+                (mousedown)="$event.preventDefault()"
+                (click)="copy('quote')"
+              >
+                {{ 'preview.copyQuote' | t }}
+              </button>
+            }
+          </div>
+          <div class="source-tools">
+            <button
+              type="button"
+              class="icon-button"
+              [attr.aria-label]="'preview.findButton' | t"
+              [title]="'preview.findTitle' | t"
+              [attr.aria-pressed]="findOpen()"
+              (click)="toggleFind()"
+            >
+              <app-icon name="search" [size]="14" /></button
+            ><button
+              type="button"
+              class="text-button"
+              [title]="'preview.goToLineTitle' | t"
+              [attr.aria-expanded]="lineOpen()"
+              (click)="showSource(); lineOpen.set(!lineOpen())"
+            >
+              {{ 'preview.goToLine' | t }}
+            </button>
+          </div>
+        </div>
+        @if (findOpen()) {
+          <div class="find-bar" role="search" [attr.aria-label]="'preview.findInFile' | t">
+            <input
+              #searchInput
+              type="search"
+              [attr.aria-label]="'preview.findLabel' | t"
+              [placeholder]="'preview.findPlaceholder' | t"
+              [ngModel]="findQuery()"
+              (ngModelChange)="findQuery.set($event)"
+              (keydown)="handleFindKey($event)"
+            /><button
+              type="button"
+              class="case-button"
+              [attr.aria-label]="'preview.matchCase' | t"
+              [class.active]="matchCase()"
+              [attr.aria-pressed]="matchCase()"
+              (click)="matchCase.set(!matchCase())"
+            >
+              Aa</button
+            ><span class="match-count" role="status"
+              >{{ matchIndex() + 1 }} / {{ searchResults().matches.length
+              }}{{ searchResults().truncated ? '+' : '' }}</span
+            ><button
+              type="button"
+              class="icon-button"
+              [attr.aria-label]="'preview.prevMatch' | t"
+              [disabled]="!searchResults().matches.length"
+              (click)="findNext(-1)"
+            >
+              <app-icon name="arrow-up" [size]="14" /></button
+            ><button
+              type="button"
+              class="icon-button"
+              [attr.aria-label]="'preview.nextMatch' | t"
+              [disabled]="!searchResults().matches.length"
+              (click)="findNext()"
+            >
+              <app-icon name="arrow-down" [size]="14" /></button
+            ><button
+              type="button"
+              class="icon-button"
+              [attr.aria-label]="'preview.closeFind' | t"
+              (click)="findOpen.set(false)"
+            >
+              <app-icon name="x" [size]="14" />
+            </button>
+          </div>
+        }
+        @if (lineOpen()) {
+          <form class="line-bar" (ngSubmit)="goToLine()">
+            <label
+              >{{ 'preview.goToLine' | t
+              }}<input
+                #lineInput
+                type="number"
+                name="line"
+                [attr.aria-label]="'preview.targetLine' | t"
+                min="1"
+                [max]="lineCount()"
+                [placeholder]="'1–' + lineCount()"
+                [ngModel]="lineValue()"
+                (ngModelChange)="lineValue.set($event)" /></label
+            ><button type="submit" class="text-button">{{ 'preview.jump' | t }}</button
+            ><button
+              type="button"
+              class="icon-button"
+              [attr.aria-label]="'preview.closeLine' | t"
+              (click)="lineOpen.set(false)"
+            >
+              <app-icon name="x" [size]="14" />
+            </button>
+          </form>
+        }
+        @let markdownFile = file.kind === 'markdown';
+        <div class="document-panes" [class.split]="markdownFile && documentMode() === 'split'">
+        @if (!markdownFile || sourceMode() || edit?.editing()) {
+          <div
+            class="code-body"
+            [hidden]="markdownFile && !sourceMode()"
+            #codeBody
+            [style.--code-line-height]="codeLineHeight + 'px'"
+            [style.--code-padding-top]="codePaddingTop + 'px'"
+            [style.--active-line]="cursor().line - 1"
+          >
+            <pre class="gutter" aria-hidden="true"><span>{{ lineNumbers() }}</span></pre>
+            <div class="code-editor">
+              <pre
+                class="syntax-layer"
+                aria-hidden="true"
+              ><code [innerHTML]="highlighted()"></code></pre>
+              @if (menu()?.selection || (findOpen() && matchIndex() >= 0)) {
+                <pre
+                  class="search-layer"
+                  [class.menu-selection]="menu()?.selection"
+                  aria-hidden="true"
+                ><code [innerHTML]="searchMarkup()"></code></pre>
+              }
+              <textarea
+                #codeText
+                class="code"
+                [readOnly]="!edit?.editing()"
+                wrap="off"
+                spellcheck="false"
+                [attr.aria-label]="(edit?.editing() ? 'preview.editText' : 'preview.readOnlyCode') | t"
+                [value]="source()"
+                (input)="editText(codeText)"
+                (select)="updateSelection(codeText)"
+                (contextmenu)="edit?.editing() ? true : showActions($event, codeText)"
+                (click)="updateSelection(codeText)"
+                (keyup)="updateSelection(codeText)"
+                (scroll)="scrollCode(codeText)"
+              ></textarea>
+            </div>
+          </div>
+        }
+        @if (markdownFile && documentMode() !== 'source') {
+          <article
+            #markdownDocument
+            class="markdown document"
+            [attr.aria-label]="'preview.rendered' | t"
+            [innerHTML]="markdown()"
+            (click)="markdownLink($event)"
+            (contextmenu)="copyMarkdownSelection($event, markdownDocument)"
+          ></article>
+        }
+        </div>
+        <div class="content-status">
+          @if (selectionCopied() && documentMode() !== 'source') {
+            <span class="edit-status" role="status">{{ 'preview.copied' | t }}</span>
+          } @else {
+            <span [title]="reference()">{{
+              'preview.cursorPos' | t: { line: cursor().line, column: cursor().column }
+            }}</span>
+          }
+          @if (edit && edit.editing()) {
+            <span class="edit-status" [class.dirty]="edit.dirty()" role="status">{{
+              (edit.saving() ? 'preview.saving' : edit.dirty() ? 'preview.unsaved'
+                : edit.saved() ? 'preview.saved' : 'preview.editText') | t
+            }}</span>
+          }
+          <span
+            >{{ language() || ('preview.plainText' | t) }} ·
+            {{ 'preview.lineCount' | t: { count: lineCount() } }}</span
+          >
+        </div>
+      } @else if (file.kind === 'image') {
+        <div class="media-tools">
+          <button
+            type="button"
+            class="mode-button"
+            [class.active]="!imageActualSize()"
+            (click)="imageActualSize.set(false)"
+          >
+            {{ 'preview.fitWindow' | t }}</button
+          ><button
+            type="button"
+            class="mode-button"
+            [class.active]="imageActualSize()"
+            (click)="imageActualSize.set(true)"
+          >
+            {{ 'preview.actualSize' | t }}
+          </button>
+        </div>
+        <div class="image-body" [class.actual-size]="imageActualSize()">
+          <img
+            [src]="media()"
+            [alt]="filename()"
+            (error)="setNotice('preview.imageDecodeError')"
+          />
+        </div>
+      } @else if (file.kind === 'pdf') {
+        <p class="notice muted">{{ 'preview.pdfNotice' | t }}</p>
+        @if (mediaFrame(); as source) {
+          <iframe
+            class="document"
+            [src]="source"
+            [title]="'preview.pdfTitle' | t"
+            (error)="setNotice('preview.pdfError')"
+          ></iframe>
+        }
+      } @else {
+        <div class="empty-state">
+          <app-icon name="package" [size]="32" />
+          <h3>{{ 'preview.externalRequired' | t }}</h3>
+          <p>{{ file.message }}</p>
+          <button type="button" class="btn btn-outline btn-sm" (click)="external()">
+            {{ 'preview.openExternal' | t }}
+          </button>
+        </div>
+      }
+    } @else if (developmentUrl(); as localUrl) {
+      @if (browserDemo) {
+        <div class="empty-state" role="status">
+          <span class="empty-icon"><app-icon name="link" [size]="28" /></span>
+          <h3>{{ 'devPreview.ports' | t }}</h3>
+          <p>{{ 'devPreview.demo' | t }}</p>
+        </div>
+      } @else {
+        <app-development-preview [address]="localUrl" />
+      }
+    } @else if (frame(); as source) {
+      <div class="web-heading">
+        <span class="web-address" [title]="preview.url()">{{ preview.url() }}</span
+        ><button
+          type="button"
+          class="icon-button"
+          [attr.aria-label]="'preview.openWebInNewTab' | t"
+          [title]="'preview.openInNewTab' | t"
+          (click)="openInNewTab()"
+        >
+          <app-icon name="plus" [size]="14" /></button
+        ><button type="button" class="text-button" (click)="external()">
+          {{ 'preview.openExternal' | t }}
+        </button>
+      </div>
+      <p class="notice muted" role="status">{{ frameState() }}</p>
+      <iframe
+        #webFrame
+        class="document webpage"
+        [src]="source"
+        [title]="'preview.webTitle' | t"
+        sandbox="allow-scripts allow-forms allow-popups"
+        referrerpolicy="no-referrer"
+        (load)="frameStateKey.set('webLoaded')"
+        (error)="frameStateKey.set('webError')"
+      ></iframe>
+    } @else if (!preview.loading()) {
+      <div class="empty-state">
+        <span class="empty-icon"><app-icon name="layout" [size]="30" /></span>
+        <h3>{{ (preview.error() ? 'preview.unavailableTitle' : 'preview.emptyTitle') | t }}</h3>
+        <p>
+          {{
+            (preview.directory()?.outsideProject ? 'files.outsideFolder' : 'preview.emptyHint') | t
+          }}
+        </p>
+        <div class="empty-actions">
+          <button type="button" class="btn btn-outline btn-sm" (click)="browse()">
+            {{ 'preview.browseProjectFiles' | t }}
+          </button>
+        </div>
+        <div class="preview-capabilities">
+          <span>{{ 'preview.capCode' | t }}</span
+          ><span>{{ 'preview.capMarkdown' | t }}</span
+          ><span>{{ 'preview.capMedia' | t }}</span>
+        </div>
+      </div>
+    }
+  </main>
+</div>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" data-theme="termexo">
+  <head>
+    <meta charset="utf-8" />
+    <title>Terminex</title>
+    <base href="/" />
+    <!--
+      resizes-content makes Android shrink the page for the on-screen keyboard instead of covering
+      it; Safari ignores it, which visual-viewport.ts covers. The web-app tags let a phone's
+      "Add to Home Screen" open the remote page without the browser's address bar and toolbar,
+      the only way to get the page full screen on an iPhone.
+    -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, interactive-widget=resizes-content"
+    />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <meta name="apple-mobile-web-app-title" content="Terminex" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b120f" />
+    <link rel="icon" type="image/png" href="terminex-lime.png" />
+    <link rel="alternate icon" type="image/x-icon" href="favicon.ico" />
+    <script>
+      if (new URLSearchParams(window.location.search).get('window') === 'floating-widget') {
+        document.documentElement.classList.add('floating-widget-window');
+      }
+    </script>
+  </head>
+  <body>
+    <app-root></app-root>
+  </body>
+</html>

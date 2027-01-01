@@ -1,0 +1,1091 @@
+@use './dialog-shell';
+
+.backdrop {
+  position: fixed;
+  z-index: 110;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: color-mix(in oklab, var(--color-base-100) 90%, transparent);
+  // A full-window backdrop blur reprocesses the animated terminal behind every dialog frame.
+  // The darker overlay preserves separation without keeping WebView2's GPU compositor busy.
+  backdrop-filter: none;
+}
+
+// Shared surface and title styles are included here for every Agent dialog.
+
+.resume-options label,
+// A checkbox and its wording belong on one line; the grid below is for stacked fields.
+.profile-editor label.checkbox-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.profile-editor label {
+  display: grid;
+  gap: 6px;
+
+  > span {
+    color: var(--text-secondary);
+    font-size: var(--ui-text-11);
+    font-weight: 560;
+  }
+}
+
+.model-type-label {
+  color: var(--text-muted);
+  font-size: var(--ui-text-9);
+  font-weight: 500;
+  margin-left: 4px;
+}
+
+input,
+select,
+textarea {
+  min-width: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-field);
+  outline: 0;
+  color: var(--text);
+  background: var(--surface-inset);
+  font: var(--ui-text-12)/1.4 var(--sans);
+
+  &:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 11%, transparent);
+  }
+}
+
+input,
+select {
+  height: 34px;
+  padding: 0 9px;
+}
+
+textarea {
+  padding: 10px;
+  line-height: 1.55;
+  resize: none;
+}
+
+.primary,
+.secondary,
+.danger,
+.resume-button,
+.inline-command {
+  display: inline-flex;
+  height: 31px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 13px;
+  border-radius: var(--radius-field);
+  font-size: var(--ui-text-11);
+  font-weight: 600;
+}
+
+.primary {
+  border: 1px solid color-mix(in oklab, var(--color-primary) 76%, black);
+  color: var(--color-primary-content);
+  background: var(--color-primary);
+}
+
+.secondary {
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  background: var(--surface-2);
+}
+
+.danger {
+  border: 1px solid color-mix(in oklab, var(--color-error) 54%, var(--border));
+  color: var(--color-error);
+  background: var(--error-soft);
+}
+
+.checkbox-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: var(--ui-text-10);
+
+  input {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+.resume-auto-confirm > span {
+  display: grid;
+  gap: 2px;
+
+  small {
+    color: var(--text-muted);
+    font-size: var(--ui-text-9);
+    line-height: 1.35;
+  }
+}
+
+.session-agent {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border-radius: var(--radius-selector);
+  color: var(--color-primary);
+  background: var(--primary-soft);
+}
+
+.session-agent[data-agent='codex'],
+.session-agent[data-agent='grok'] {
+  color: var(--color-info);
+  background: var(--info-soft);
+}
+
+/* Each Agent keeps the tone it carries in the launch menu, so a row is identifiable at a glance. */
+.session-agent[data-agent='opencode'] {
+  color: var(--color-warning);
+  background: var(--warning-soft);
+}
+
+.dialog-empty {
+  display: grid;
+  min-height: 220px;
+  place-content: center;
+  justify-items: center;
+  color: var(--text-muted);
+  text-align: center;
+
+  strong {
+    margin-top: 10px;
+    color: var(--text-secondary);
+    font-size: var(--ui-text-11);
+  }
+
+  span {
+    margin-top: 6px;
+    font-size: var(--ui-text-9);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Session center
+
+   Row-first layout: the header, health strip, and toolbar are compressed to
+   fixed-height chrome so the scrollable session list keeps the vertical space.
+   --------------------------------------------------------------------------- */
+
+.session-center {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: none;
+  flex-direction: column;
+  box-shadow: none;
+
+  > header {
+    min-height: 50px;
+    flex: none;
+  }
+}
+
+/* Health reads as a status line, not as cards competing with the session rows. */
+.agent-health-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 5px 17px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-inset);
+}
+
+.agent-health {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+
+  strong {
+    color: var(--text-secondary);
+    font-size: var(--ui-text-11);
+    font-weight: 560;
+    white-space: nowrap;
+  }
+
+  code {
+    overflow: hidden;
+    color: var(--color-success);
+    font: var(--ui-text-10)/1 var(--mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &.unavailable code {
+    color: var(--color-warning);
+  }
+}
+
+.agent-health-icon {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  place-items: center;
+  border-radius: var(--radius-selector);
+  color: var(--color-success);
+  background: var(--success-soft);
+}
+
+.agent-health[data-agent='codex'] .agent-health-icon,
+.agent-health[data-agent='grok'] .agent-health-icon {
+  color: var(--color-info);
+  background: var(--info-soft);
+}
+
+.agent-health[data-agent='opencode'] .agent-health-icon {
+  color: var(--color-warning);
+  background: var(--warning-soft);
+}
+
+/* An unavailable Agent drops its own tone so the strip reads as one warning, not three colours. */
+.agent-health.unavailable .agent-health-icon {
+  color: var(--color-warning);
+  background: var(--warning-soft);
+}
+
+/* Search, agent filter, scope, and rescan share one row of chrome. */
+.session-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto 30px;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 17px;
+  border-bottom: 1px solid var(--border);
+}
+
+.dialog-search {
+  position: relative;
+  display: flex;
+  height: 30px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-field);
+  color: var(--text-muted);
+  background: var(--surface-inset);
+
+  input {
+    width: 100%;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+}
+
+.search-clear {
+  display: grid;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-selector);
+  color: var(--text-muted);
+  background: transparent;
+
+  &:hover {
+    color: var(--text-primary);
+    background: var(--surface-2);
+  }
+}
+
+.scope-control {
+  display: flex;
+  height: 30px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-field);
+  color: var(--text-secondary);
+  font-size: var(--ui-text-10);
+  white-space: nowrap;
+  background: var(--surface-raised);
+
+  input {
+    width: 13px;
+    height: 13px;
+    margin: 0;
+    accent-color: var(--accent);
+  }
+}
+
+.session-agent-filter {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--surface-inset);
+
+  button {
+    display: flex;
+    height: 24px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: calc(var(--radius-field) - 3px);
+    color: var(--text-muted);
+    font-size: var(--ui-text-10);
+    font-weight: 580;
+    white-space: nowrap;
+    background: transparent;
+
+    span {
+      color: inherit;
+      font: var(--ui-text-9)/1 var(--mono);
+      opacity: 0.72;
+    }
+
+    &:hover:not(.active) {
+      color: var(--text-secondary);
+    }
+
+    &.active {
+      color: var(--color-primary-content);
+      background: var(--color-primary);
+    }
+  }
+}
+
+.icon-action {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-field);
+  color: var(--text-secondary);
+  background: var(--surface-raised);
+
+  &:hover:not(:disabled) {
+    color: var(--text);
+    background: var(--surface-2);
+  }
+}
+
+.icon-action.spinning app-icon {
+  animation: session-center-spin 900ms linear infinite;
+}
+
+.session-error {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 17px;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-error) 42%, var(--border));
+  color: var(--color-error);
+  font-size: var(--ui-text-10);
+  background: var(--error-soft);
+
+  button {
+    height: 24px;
+    padding: 0 8px;
+    border: 1px solid color-mix(in oklab, var(--color-error) 48%, var(--border));
+    border-radius: var(--radius-field);
+    color: var(--color-error);
+    background: color-mix(in oklab, var(--color-error) 18%, var(--surface-2));
+  }
+}
+
+/* Resume settings collapse by default: they are set once, the list is browsed. */
+.resume-config {
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-1);
+}
+
+.resume-config-toggle {
+  display: grid;
+  width: 100%;
+  min-height: 34px;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 17px;
+  border: 0;
+  color: var(--text-muted);
+  text-align: left;
+  background: transparent;
+
+  &:hover {
+    color: var(--text-secondary);
+    background: var(--surface-2);
+  }
+
+  strong {
+    color: var(--text-secondary);
+    font-size: var(--ui-text-10);
+    font-weight: 580;
+    white-space: nowrap;
+  }
+
+  small {
+    overflow: hidden;
+    color: var(--text-muted);
+    font: var(--ui-text-9)/1 var(--mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.resume-config-chevron {
+  color: var(--text-muted);
+  transition: transform 160ms ease;
+}
+
+.resume-config.expanded .resume-config-chevron {
+  transform: rotate(180deg);
+}
+
+.resume-config-panel {
+  padding: 2px 17px 13px;
+  border-top: 1px solid var(--border);
+}
+
+.resume-auto-confirm {
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.resume-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 10px 12px;
+  padding-top: 12px;
+
+  & + & {
+    margin-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  h3 {
+    display: flex;
+    min-width: 0;
+    grid-column: 1 / -1;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+
+    strong,
+    small {
+      display: block;
+    }
+
+    strong {
+      color: var(--text-primary);
+      font-size: var(--ui-text-10);
+      font-weight: 620;
+    }
+
+    small {
+      margin-top: 3px;
+      color: var(--text-muted);
+      font-size: var(--ui-text-9);
+      line-height: 1.4;
+    }
+  }
+}
+
+.session-list {
+  min-height: 180px;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.load-more {
+  display: block;
+  width: calc(100% - 22px);
+  margin: 10px 11px 12px;
+  padding: 7px 10px;
+  border: 1px dashed color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: var(--radius-field);
+  color: var(--text-secondary);
+  background: transparent;
+  cursor: pointer;
+  font-size: var(--ui-text-11);
+  text-align: center;
+
+  &:hover {
+    color: var(--text);
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  }
+}
+
+.session-loading {
+  display: grid;
+  min-height: 220px;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  text-align: center;
+
+  app-icon {
+    color: var(--accent);
+    animation: session-center-spin 900ms linear infinite;
+  }
+
+  strong {
+    color: var(--text-secondary);
+    font-size: var(--ui-text-10);
+  }
+
+  span {
+    font-size: var(--ui-text-9);
+  }
+}
+
+/* The row is the product: a left accent rail marks the agent, and Resume only
+   asserts itself on hover so a long list stays calm. */
+.session-row {
+  display: grid;
+  min-height: 62px;
+  grid-template-columns: 26px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 17px;
+  border-bottom: 1px solid var(--border);
+  box-shadow: inset 2px 0 transparent;
+  transition:
+    background 130ms ease,
+    box-shadow 130ms ease;
+
+  &:hover {
+    background: var(--surface-2);
+    box-shadow: inset 2px 0 var(--color-primary);
+  }
+
+  &[data-agent='codex']:hover {
+    box-shadow: inset 2px 0 var(--color-info);
+  }
+
+  time {
+    color: var(--text-muted);
+    font: var(--ui-text-9)/1 var(--mono);
+    white-space: nowrap;
+  }
+}
+
+.session-copy {
+  min-width: 0;
+
+  > strong,
+  > small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > strong {
+    font-size: var(--ui-text-12);
+    font-weight: 600;
+    letter-spacing: 0.004em;
+  }
+
+  > small {
+    margin-top: 3px;
+    color: var(--text-muted);
+    font: var(--ui-text-9)/1.25 var(--mono);
+  }
+}
+
+.session-metadata {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--ui-text-9);
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+/* Dot separators carry the grouping so the row needs no extra chrome.
+   Drawn as a bullet rather than generated text so screen readers skip them. */
+.session-metadata > span + span::before {
+  display: inline-block;
+  width: 2px;
+  height: 2px;
+  margin-right: 7px;
+  border-radius: 50%;
+  vertical-align: middle;
+  background: color-mix(in oklab, var(--text-muted) 60%, transparent);
+  content: '';
+}
+
+.session-subagent {
+  color: var(--text-secondary);
+}
+
+.session-branch {
+  color: var(--text-secondary);
+  font-family: var(--mono);
+}
+
+.agent-tag {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: var(--radius-selector);
+  color: var(--color-primary);
+  font: var(--ui-text-9)/1.5 var(--mono);
+  background: var(--primary-soft);
+}
+
+.agent-tag[data-agent='codex'],
+.agent-tag[data-agent='grok'] {
+  color: var(--color-info);
+  background: var(--info-soft);
+}
+
+.session-id {
+  color: var(--text-muted);
+  font-family: var(--mono);
+}
+
+.resume-button {
+  display: flex;
+  height: 27px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 11px;
+  border: 1px solid color-mix(in oklab, var(--color-primary) 34%, var(--border));
+  border-radius: var(--radius-field);
+  color: var(--color-primary);
+  font-size: var(--ui-text-11);
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--primary-soft);
+
+  &:not(:disabled):hover,
+  .session-row:hover &:not(:disabled) {
+    border-color: var(--color-primary);
+    color: var(--color-primary-content);
+    background: var(--color-primary);
+  }
+}
+
+.agent-dialog > .session-footer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+
+  .session-result-count {
+    color: var(--text-secondary);
+    font: var(--ui-text-9)/1 var(--mono);
+    white-space: nowrap;
+  }
+
+  .session-read-only {
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: var(--ui-text-9);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  button {
+    height: 29px;
+    padding: 0 13px;
+    border-radius: var(--radius-field);
+    font-size: var(--ui-text-11);
+    font-weight: 600;
+  }
+}
+
+@keyframes session-center-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.account-status {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in oklab, var(--color-success) 38%, var(--border));
+  border-radius: var(--radius-field);
+  color: var(--color-success);
+  background: var(--success-soft);
+
+  strong,
+  small {
+    display: block;
+  }
+
+  strong {
+    font-size: var(--ui-text-10);
+  }
+
+  small {
+    margin-top: 3px;
+    color: var(--text-muted);
+    font-size: var(--ui-text-9);
+  }
+
+  &.unavailable {
+    border-color: color-mix(in oklab, var(--color-warning) 42%, var(--border));
+    color: var(--color-warning);
+    background: var(--warning-soft);
+  }
+}
+
+/* Sits apart from the identity fields above it: this acts on a second account, not this one. */
+.account-copy {
+  display: grid;
+  margin-top: 14px;
+  padding: 11px 12px;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--surface-inset);
+
+  label {
+    display: grid;
+    min-width: 0;
+    gap: 5px;
+  }
+
+  small {
+    grid-column: 1 / -1;
+    color: var(--text-muted);
+    font-size: var(--ui-text-9);
+    line-height: 1.5;
+  }
+}
+
+.settings-body {
+  min-height: 420px;
+  overflow: auto;
+}
+
+.settings-split {
+  display: grid;
+  min-height: 420px;
+  grid-template-columns: 210px minmax(0, 1fr);
+}
+
+.profile-nav {
+  padding: 8px;
+  border-right: 1px solid var(--border);
+  background: var(--surface-1);
+
+  // Providers head their own profiles, so the list reads as a grouped catalogue.
+  .provider-group {
+    margin: 10px 0 3px;
+    padding: 0 9px;
+    color: var(--text-muted);
+    font-size: var(--ui-text-9);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+
+  .agent-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 3px;
+
+    em {
+      padding: 1px 5px;
+      border-radius: 999px;
+      color: var(--text-secondary);
+      background: var(--surface-2);
+      font-size: var(--ui-text-9);
+      font-style: normal;
+    }
+  }
+
+  button {
+    width: 100%;
+    padding: 9px;
+    border: 0;
+    border-radius: var(--radius-field);
+    color: var(--text-secondary);
+    text-align: left;
+    background: transparent;
+
+    &:hover,
+    &.active {
+      background: var(--surface-2);
+    }
+
+    &.credential-missing {
+      box-shadow: inset 2px 0 var(--color-warning);
+    }
+
+    strong,
+    small {
+      display: block;
+    }
+
+    .credential-state {
+      color: var(--color-warning);
+
+      &.ready {
+        color: var(--color-success);
+      }
+    }
+
+    strong {
+      font-size: var(--ui-text-11);
+      font-weight: 620;
+    }
+
+    small {
+      margin-top: 4px;
+      color: var(--text-muted);
+      font: var(--ui-text-9)/1.25 var(--mono);
+    }
+  }
+
+  .new-profile {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    border-top: 1px solid var(--border);
+    color: var(--color-primary);
+  }
+}
+
+.preset-source {
+  display: block;
+  margin: -4px 0 10px;
+  color: var(--text-muted);
+  font-size: var(--ui-text-10);
+  overflow-wrap: anywhere;
+}
+
+/** One agent's half of a provider, dimmed while that agent is switched off. */
+.agent-endpoint {
+  margin: 0 0 12px;
+  padding: 10px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--surface-1);
+
+  > .checkbox-control {
+    margin-bottom: 9px;
+  }
+
+  &.disabled .two-columns {
+    opacity: 0.45;
+  }
+}
+
+.profile-editor {
+  padding: 17px;
+
+  > label {
+    margin-top: 13px;
+  }
+}
+
+.credential-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  margin-top: 10px;
+  padding: 10px;
+  border: 1px solid color-mix(in oklab, var(--color-warning) 46%, var(--border));
+  border-radius: var(--radius-box);
+  color: var(--color-warning);
+  background: var(--warning-soft);
+
+  strong,
+  span {
+    display: block;
+  }
+
+  strong {
+    font-size: var(--ui-text-10);
+  }
+
+  span {
+    margin-top: 4px;
+    color: var(--text-secondary);
+    font-size: var(--ui-text-9);
+    line-height: 1.45;
+  }
+}
+
+.two-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.editor-checkbox {
+  margin-top: 14px;
+}
+
+.json-field textarea {
+  height: 240px;
+  font-family: var(--mono);
+  font-variant-ligatures: none;
+}
+
+/* Where a vendor publishes both a package and an installer script, the choice is segmented:
+   there are only two of them, and which one is picked decides whether a version can be named. */
+.cli-installer {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-field);
+  background: var(--surface-inset);
+
+  button {
+    min-height: 25px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-selector);
+    color: var(--text-muted);
+    background: transparent;
+    font-size: var(--ui-text-11);
+
+    &:hover:not(.active) {
+      color: var(--text);
+    }
+
+    &.active {
+      color: var(--text);
+      background: var(--surface-raised);
+    }
+  }
+}
+
+/*
+   One row of editor actions: the destructive one on the left, the rest on the right.
+
+   Flex rather than fixed columns because the panels carry different numbers of buttons — the
+   network panel has six. A three-column grid pushed the extras into implicit columns, so they
+   came out unevenly sized and misaligned between panels.
+   --------------------------------------------------------------------------- */
+.editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 17px;
+
+  /* The empty span between the destructive action and the rest. */
+  > span {
+    flex: 1;
+  }
+
+  button {
+    flex: 0 0 auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .resume-options,
+  .two-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-split {
+    grid-template-columns: 150px minmax(0, 1fr);
+  }
+
+  .session-row {
+    grid-template-columns: 26px minmax(0, 1fr) auto;
+    padding: 10px 13px;
+
+    time {
+      display: none;
+    }
+  }
+
+  .agent-health-strip,
+  .resume-config-toggle,
+  .resume-config-panel,
+  .session-toolbar,
+  .session-error {
+    padding-right: 13px;
+    padding-left: 13px;
+  }
+
+  /*
+   * One control per row. Sharing a row put the scope checkbox on top of the agent filter, so the
+   * filter's last buttons were both covered and pushed past the dialog edge.
+   */
+  .session-toolbar {
+    grid-template-columns: minmax(0, 1fr) 30px;
+  }
+
+  .session-agent-filter {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: stretch;
+    overflow-x: auto;
+
+    button {
+      flex: 0 0 auto;
+    }
+  }
+
+  .scope-control {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    justify-self: start;
+  }
+
+  /* The strip itself wraps; nothing phone-specific needs to happen here. */
+
+  .session-metadata > span:not(.agent-tag):not(.session-branch):not(.session-subagent) {
+    display: none;
+  }
+
+  .agent-dialog > .session-footer {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .session-read-only {
+      display: none;
+    }
+  }
+}

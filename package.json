@@ -1,0 +1,32 @@
+{
+  "name": "termexo",
+  "version": "0.31.0",
+  "description": "Your private AI engineering team — local-first terminal workbench for AI coding agents with Global Work Center, cross-agent project memory, MCP control, Issue delivery, mobile host queue, and portable workflows",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "dev": "npm --prefix apps/desktop-ui start -- --host 127.0.0.1 --port 4200",
+    "build": "npm --prefix apps/desktop-ui run build",
+    "build:server": "node scripts/build-server.mjs",
+    "test:server": "node --test scripts/server-smoke.test.mjs",
+    "capture:readme": "npm --prefix apps/desktop-ui run capture:readme",
+    "capture:demo": "npm --prefix apps/desktop-ui run capture:demo --",
+    "growth:collect": "node scripts/collect-growth-metrics.mjs",
+    "test": "npm --prefix apps/desktop-ui test -- --watch=false",
+    "npm:pack": "npm pack ./packages/termexo --dry-run",
+    "release:prepare": "node scripts/release.mjs prepare",
+    "npm:publish": "node scripts/release.mjs publish",
+    "npm:test": "npm --prefix packages/termexo test",
+    "test:desktop:linux": "node scripts/linux-desktop-smoke.mjs",
+    "tauri:dev": "node scripts/run-tauri.mjs dev",
+    "tauri:build": "node scripts/run-tauri.mjs build",
+    "tauri:dev:mac": "npm --prefix apps/desktop-ui run tauri:dev --",
+    "tauri:build:mac": "npm --prefix apps/desktop-ui run tauri:build --",
+    "npm:stage:linux": "node packages/termexo/scripts/stage-linux.mjs",
+    "npm:pack:linux": "node packages/termexo/scripts/pack-linux.mjs",
+    "test:npm:linux": "node scripts/linux-npm-smoke.mjs"
+  },
+  "engines": {
+    "node": "^22.22.3 || ^24.15.0 || >=26.0.0"
+  }
+}

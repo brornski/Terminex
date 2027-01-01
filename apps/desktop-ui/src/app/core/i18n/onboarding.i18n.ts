@@ -1,0 +1,219 @@
+import { registerTranslations, type TranslationBundle } from './i18n.service';
+
+/** Loaded with the guide for a new or empty workspace. */
+export const ONBOARDING_TRANSLATIONS: TranslationBundle = {
+  en: {
+    'onboarding.agentFirst': 'Choose an assistant first',
+    'onboarding.otherAgents': 'Other assistants ({count})',
+    'onboarding.title': 'Start your first Agent',
+    'onboarding.lead':
+      'Choose a project and an available Agent. Termexo keeps your sessions together and helps you spot who needs you.',
+    'onboarding.projectTitle': 'Choose a project',
+    'onboarding.projectReady': 'Selected',
+    'onboarding.projectHelp': 'Choose the folder you want to work in. Then open an assistant or a terminal here.',
+    'onboarding.projectAction': 'Choose project folder',
+    'onboarding.agentTitle': 'Choose an assistant',
+    'onboarding.runTitle': 'Send a task',
+    'onboarding.preview':
+      'Open the Termexo desktop app to use assistants installed on your computer.',
+    'onboarding.readyCount': '{count} Agent CLIs available',
+    'onboarding.checkAgain': 'Check again',
+    'onboarding.status.checking': 'Checking…',
+    'onboarding.status.ready': 'Ready to use',
+    'onboarding.status.missing': 'Not installed',
+    'onboarding.status.unhealthy': 'Needs repair',
+    'onboarding.status.error': 'Detection failed',
+    'onboarding.useNamedAgent': 'Continue with {name}',
+    'onboarding.startAgent': 'Start assistant',
+    'onboarding.useAgent': 'Use this assistant',
+    'onboarding.install': 'Install',
+    'onboarding.repair': 'Repair',
+    'onboarding.configurationNote':
+      'Next, confirm the model and account to use. An available CLI may still ask you to sign in when it starts.',
+    'onboarding.remoteInstall': 'Install or repair CLIs on the host computer.',
+    'onboarding.runBody':
+      'Send your task in the terminal. When an Agent needs input or approval, use the attention banner to return to its session, even from another project.',
+    'onboarding.shell': 'Open a plain terminal',
+    'onboarding.privacy':
+      'No Termexo account required. Model requests use your configured Agent service. Phone access is optional.',
+  },
+  es: {
+    'onboarding.agentFirst': 'Elegir un asistente primero',
+    'onboarding.otherAgents': 'Otros asistentes ({count})',
+    'onboarding.title': 'Inicia tu primer agente',
+    'onboarding.lead':
+      'Elige un proyecto y un agente disponible. Termexo reúne tus sesiones y te ayuda a ver quién te necesita.',
+    'onboarding.projectTitle': 'Elige un proyecto',
+    'onboarding.projectReady': 'Seleccionado',
+    'onboarding.projectHelp': 'Un espacio reúne una carpeta de proyecto y sus terminales.',
+    'onboarding.projectAction': 'Elegir carpeta',
+    'onboarding.agentTitle': 'Elige un agente',
+    'onboarding.runTitle': 'Envía una tarea',
+    'onboarding.preview':
+      'La vista previa no puede detectar ni iniciar CLI locales. Continúa en la aplicación de Windows.',
+    'onboarding.readyCount': '{count} CLI de agentes disponibles',
+    'onboarding.checkAgain': 'Comprobar de nuevo',
+    'onboarding.status.checking': 'Comprobando…',
+    'onboarding.status.ready': 'CLI disponible',
+    'onboarding.status.missing': 'Sin instalar',
+    'onboarding.status.unhealthy': 'Requiere reparación',
+    'onboarding.status.error': 'Error de detección',
+    'onboarding.useNamedAgent': 'Continuar con {name}',
+    'onboarding.startAgent': 'Configurar e iniciar',
+    'onboarding.useAgent': 'Usar este agente',
+    'onboarding.install': 'Instalar',
+    'onboarding.repair': 'Reparar',
+    'onboarding.configurationNote':
+      'A continuación, confirma el modelo y la cuenta. Una CLI disponible aún puede pedirte iniciar sesión al arrancar.',
+    'onboarding.remoteInstall': 'Instala o repara las CLI en el equipo anfitrión.',
+    'onboarding.runBody':
+      'Envía tu tarea en la terminal. Si un agente necesita una respuesta o aprobación, usa el aviso para volver a su sesión, incluso desde otro proyecto.',
+    'onboarding.shell': 'Abrir una terminal normal',
+    'onboarding.privacy':
+      'No necesitas una cuenta de Termexo. Las solicitudes usan el servicio de agente configurado. El acceso desde el móvil es opcional.',
+  },
+  fr: {
+    'onboarding.agentFirst': 'Choisir d’abord un assistant',
+    'onboarding.otherAgents': 'Autres assistants ({count})',
+    'onboarding.title': 'Démarrez votre premier agent',
+    'onboarding.lead':
+      'Choisissez un projet et un agent disponible. Termexo regroupe vos sessions et vous aide à voir qui vous attend.',
+    'onboarding.projectTitle': 'Choisir un projet',
+    'onboarding.projectReady': 'Sélectionné',
+    'onboarding.projectHelp': 'Un espace regroupe un dossier de projet et ses terminaux.',
+    'onboarding.projectAction': 'Choisir un dossier',
+    'onboarding.agentTitle': 'Choisir un agent',
+    'onboarding.runTitle': 'Envoyer une tâche',
+    'onboarding.preview':
+      'L’aperçu du navigateur ne peut ni détecter ni lancer les CLI locales. Continuez dans l’application Windows.',
+    'onboarding.readyCount': '{count} CLI d’agents disponibles',
+    'onboarding.checkAgain': 'Vérifier à nouveau',
+    'onboarding.status.checking': 'Vérification…',
+    'onboarding.status.ready': 'CLI disponible',
+    'onboarding.status.missing': 'Non installé',
+    'onboarding.status.unhealthy': 'À réparer',
+    'onboarding.status.error': 'Échec de détection',
+    'onboarding.useNamedAgent': 'Continuer avec {name}',
+    'onboarding.startAgent': 'Configurer et lancer',
+    'onboarding.useAgent': 'Utiliser cet agent',
+    'onboarding.install': 'Installer',
+    'onboarding.repair': 'Réparer',
+    'onboarding.configurationNote':
+      'Confirmez ensuite le modèle et le compte. Une CLI disponible peut encore demander une connexion au démarrage.',
+    'onboarding.remoteInstall': 'Installez ou réparez les CLI sur l’ordinateur hôte.',
+    'onboarding.runBody':
+      'Envoyez votre tâche dans le terminal. Lorsqu’un agent attend une réponse ou une approbation, utilisez la bannière pour revenir à sa session, même depuis un autre projet.',
+    'onboarding.shell': 'Ouvrir un terminal simple',
+    'onboarding.privacy':
+      'Aucun compte Termexo requis. Les requêtes utilisent le service d’agent configuré. L’accès mobile est facultatif.',
+  },
+  de: {
+    'onboarding.agentFirst': 'Zuerst einen Assistenten wählen',
+    'onboarding.otherAgents': 'Weitere Assistenten ({count})',
+    'onboarding.title': 'Starten Sie Ihren ersten Agenten',
+    'onboarding.lead':
+      'Wählen Sie ein Projekt und einen verfügbaren Agenten. Termexo bündelt Ihre Sitzungen und zeigt, wer Sie braucht.',
+    'onboarding.projectTitle': 'Projekt wählen',
+    'onboarding.projectReady': 'Ausgewählt',
+    'onboarding.projectHelp': 'Ein Arbeitsbereich bündelt einen Projektordner und seine Terminals.',
+    'onboarding.projectAction': 'Projektordner wählen',
+    'onboarding.agentTitle': 'Agenten wählen',
+    'onboarding.runTitle': 'Aufgabe senden',
+    'onboarding.preview':
+      'Die Browser-Vorschau kann lokale CLIs weder erkennen noch starten. Nutzen Sie die Windows-App.',
+    'onboarding.readyCount': '{count} Agenten-CLIs verfügbar',
+    'onboarding.checkAgain': 'Erneut prüfen',
+    'onboarding.status.checking': 'Wird geprüft…',
+    'onboarding.status.ready': 'CLI verfügbar',
+    'onboarding.status.missing': 'Nicht installiert',
+    'onboarding.status.unhealthy': 'Reparatur nötig',
+    'onboarding.status.error': 'Erkennung fehlgeschlagen',
+    'onboarding.useNamedAgent': 'Mit {name} fortfahren',
+    'onboarding.startAgent': 'Einrichten und starten',
+    'onboarding.useAgent': 'Agenten verwenden',
+    'onboarding.install': 'Installieren',
+    'onboarding.repair': 'Reparieren',
+    'onboarding.configurationNote':
+      'Bestätigen Sie als Nächstes Modell und Konto. Eine verfügbare CLI kann beim Start noch eine Anmeldung verlangen.',
+    'onboarding.remoteInstall': 'Installieren oder reparieren Sie CLIs auf dem Host-Computer.',
+    'onboarding.runBody':
+      'Senden Sie Ihre Aufgabe im Terminal. Wartet ein Agent auf Eingabe oder Freigabe, führt Sie der Hinweis zu seiner Sitzung zurück, auch aus einem anderen Projekt.',
+    'onboarding.shell': 'Einfaches Terminal öffnen',
+    'onboarding.privacy':
+      'Kein Termexo-Konto erforderlich. Modellanfragen nutzen den konfigurierten Agenten-Dienst. Der Handy-Zugriff ist optional.',
+  },
+  ja: {
+    'onboarding.agentFirst': '先にアシスタントを選ぶ',
+    'onboarding.otherAgents': 'その他のアシスタント（{count}）',
+    'onboarding.title': '最初のエージェントを起動',
+    'onboarding.lead':
+      'プロジェクトと利用可能なエージェントを選びます。Termexo はセッションをまとめ、対応が必要なものを見つけやすくします。',
+    'onboarding.projectTitle': 'プロジェクトを選択',
+    'onboarding.projectReady': '選択済み',
+    'onboarding.projectHelp': 'ワークスペースはプロジェクトフォルダーとターミナルをまとめます。',
+    'onboarding.projectAction': 'フォルダーを選択',
+    'onboarding.agentTitle': 'エージェントを選択',
+    'onboarding.runTitle': 'タスクを送信',
+    'onboarding.preview':
+      'ブラウザープレビューではローカル CLI の検出や起動はできません。Windows アプリで続行してください。',
+    'onboarding.readyCount': '{count} 個のエージェント CLI が利用可能',
+    'onboarding.checkAgain': '再検出',
+    'onboarding.status.checking': '検出中…',
+    'onboarding.status.ready': 'CLI 利用可能',
+    'onboarding.status.missing': '未インストール',
+    'onboarding.status.unhealthy': '修復が必要',
+    'onboarding.status.error': '検出失敗',
+    'onboarding.useNamedAgent': '{name} で続行',
+    'onboarding.startAgent': '設定して起動',
+    'onboarding.useAgent': 'このエージェントを使用',
+    'onboarding.install': 'インストール',
+    'onboarding.repair': '修復',
+    'onboarding.configurationNote':
+      '次にモデルとアカウントを確認します。CLI が利用可能でも、起動後にログインが必要な場合があります。',
+    'onboarding.remoteInstall': 'CLI のインストールや修復はホスト PC で行ってください。',
+    'onboarding.runBody':
+      'ターミナルでタスクを送信します。エージェントが入力や承認を待っているときは、別のプロジェクトにいても通知バナーからそのセッションに戻れます。',
+    'onboarding.shell': '通常のターミナルを開く',
+    'onboarding.privacy':
+      'Termexo アカウントは不要です。モデルへのリクエストは設定したエージェントサービスを使います。スマートフォン接続は任意です。',
+  },
+  ko: {
+    'onboarding.agentFirst': '먼저 도우미 선택',
+    'onboarding.otherAgents': '다른 도우미 ({count})',
+    'onboarding.title': '첫 에이전트 시작하기',
+    'onboarding.lead':
+      '프로젝트와 사용 가능한 에이전트를 선택하세요. Termexo가 세션을 모아 누가 기다리는지 쉽게 보여 줍니다.',
+    'onboarding.projectTitle': '프로젝트 선택',
+    'onboarding.projectReady': '선택됨',
+    'onboarding.projectHelp': '작업 공간은 프로젝트 폴더와 터미널을 함께 보관합니다.',
+    'onboarding.projectAction': '프로젝트 폴더 선택',
+    'onboarding.agentTitle': '에이전트 선택',
+    'onboarding.runTitle': '작업 보내기',
+    'onboarding.preview':
+      '브라우저 미리보기에서는 로컬 CLI를 감지하거나 실행할 수 없습니다. Windows 앱에서 계속하세요.',
+    'onboarding.readyCount': '에이전트 CLI {count}개 사용 가능',
+    'onboarding.checkAgain': '다시 감지',
+    'onboarding.status.checking': '감지 중…',
+    'onboarding.status.ready': 'CLI 사용 가능',
+    'onboarding.status.missing': '설치되지 않음',
+    'onboarding.status.unhealthy': '복구 필요',
+    'onboarding.status.error': '감지 실패',
+    'onboarding.useNamedAgent': '{name}으로 계속',
+    'onboarding.startAgent': '설정 후 시작',
+    'onboarding.useAgent': '이 에이전트 사용',
+    'onboarding.install': '설치',
+    'onboarding.repair': '복구',
+    'onboarding.configurationNote':
+      '다음으로 모델과 계정을 확인하세요. CLI를 사용할 수 있어도 시작 후 로그인이 필요할 수 있습니다.',
+    'onboarding.remoteInstall': '호스트 컴퓨터에서 CLI를 설치하거나 복구하세요.',
+    'onboarding.runBody':
+      '터미널에서 작업을 보내세요. 에이전트가 입력이나 승인을 기다리면 다른 프로젝트에서도 알림 배너를 눌러 해당 세션으로 돌아갈 수 있습니다.',
+    'onboarding.shell': '일반 터미널 열기',
+    'onboarding.privacy':
+      'Termexo 계정이 필요하지 않습니다. 모델 요청은 설정한 에이전트 서비스를 사용합니다. 휴대폰 연결은 선택 사항입니다.',
+  },
+};
+
+export function registerOnboardingTranslations(): void {
+  registerTranslations(ONBOARDING_TRANSLATIONS);
+}

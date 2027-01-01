@@ -1,0 +1,334 @@
+<div class="backdrop modal modal-open" (mousedown)="requestClose()">
+  <section
+    class="handoff-dialog modal-box"
+    appModal
+    (dismissModal)="requestClose()"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="handoff-title"
+    (mousedown)="$event.stopPropagation()"
+  >
+    <header>
+      <div class="dialog-heading">
+        <span><app-icon name="merge" [size]="17" /></span>
+        <div>
+          <h2 id="handoff-title">{{ 'handoff.title' | t }}</h2>
+          <p>{{ (previewMode ? 'preview.notice' : 'handoff.subtitle') | t }}</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        class="btn btn-square btn-ghost btn-sm"
+        [title]="'common.close' | t"
+        [attr.aria-label]="'common.close' | t"
+        [disabled]="busy()"
+        (click)="requestClose()"
+      >
+        <app-icon name="x" [size]="15" />
+      </button>
+    </header>
+
+    @if (progress(); as current) {
+      <app-handoff-progress [progress]="current" />
+    }
+
+    @if (confirmDiscard()) {
+      <div class="handoff-unsaved" role="alert">
+        <span>{{ 'handoff.unsavedPrompt' | t }}</span>
+        <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="keepEditing()">
+          {{ 'settings.keepEditing' | t }}
+        </button>
+        <button type="button" class="btn btn-sm" [disabled]="busy()" (click)="discardChanges()">
+          {{ 'handoff.discardContinue' | t }}
+        </button>
+      </div>
+    }
+
+    <nav class="handoff-pane-tabs" [attr.aria-label]="'handoff.title' | t">
+      <button
+        type="button"
+        [attr.aria-pressed]="mobilePane() === 'build'"
+        (click)="mobilePane.set('build')"
+      >
+        {{ 'handoff.history' | t }} / {{ 'handoff.generate' | t }}
+      </button>
+      <button
+        type="button"
+        [attr.aria-pressed]="mobilePane() === 'preview'"
+        (click)="mobilePane.set('preview')"
+      >
+        {{ 'handoff.previewTab' | t }}
+      </button>
+    </nav>
+    <div class="handoff-body" [class.show-preview]="mobilePane() === 'preview'">
+      <aside>
+        <section class="build-card">
+          <h3>{{ 'handoff.generate' | t }}</h3>
+          <label>
+            <span>{{ 'handoff.scope' | t }}</span>
+            <select [ngModel]="scope()" (ngModelChange)="scope.set($event)">
+              <option value="terminal">{{ 'handoff.currentTerminal' | t }}</option>
+              <option value="workspace">{{ 'handoff.entireWorkspace' | t }}</option>
+            </select>
+          </label>
+          @if (scope() === 'terminal' && sourceTerminal(); as source) {
+            <div class="handoff-source" [title]="source.name">
+              <app-icon name="terminal" [size]="13" aria-hidden="true" />
+              <span>{{ source.name }}</span>
+            </div>
+          }
+          <label>
+            <span>{{ 'handoff.tokenBudget' | t }}</span>
+            <input
+              type="number"
+              min="512"
+              max="32000"
+              step="512"
+              [ngModel]="tokenBudget()"
+              (ngModelChange)="tokenBudget.set(+$event)"
+            />
+          </label>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            [disabled]="busy() || !activeTerminalId()"
+            (click)="generate()"
+          >
+            <app-icon name="sparkles" [size]="13" />
+            {{ busy() && !progress() ? ('common.loading' | t) : ('handoff.generateAction' | t) }}
+          </button>
+        </section>
+
+        <section class="history-card">
+          <div class="section-title">
+            <h3>{{ 'handoff.history' | t }}</h3>
+            <button
+              type="button"
+              [disabled]="busy()"
+              [title]="'handoff.import' | t"
+              (click)="requestImport()"
+            >
+              <app-icon name="upload" [size]="13" />
+            </button>
+          </div>
+          <div class="record-list">
+            @for (record of records(); track record.id) {
+              <article [class.active]="preview()?.id === record.id">
+                <button
+                  type="button"
+                  class="record-main"
+                  [disabled]="busy()"
+                  (click)="selectRecord(record)"
+                >
+                  <strong>{{ record.title }}</strong>
+                  <time>{{ record.updatedAt | date: 'MM-dd HH:mm' }}</time>
+                </button>
+                <button
+                  type="button"
+                  class="record-delete"
+                  [title]="'common.delete' | t"
+                  [disabled]="busy()"
+                  (click)="deleteRecord(record)"
+                >
+                  <app-icon name="trash" [size]="12" />
+                </button>
+              </article>
+            } @empty {
+              <p>{{ 'handoff.emptyHistory' | t }}</p>
+            }
+          </div>
+        </section>
+      </aside>
+
+      <main>
+        @if (error()) {
+          <div class="handoff-error" role="alert">
+            <app-icon name="triangle-alert" [size]="14" />
+            {{ error() }}
+          </div>
+        }
+
+        @if (editOverBudget()) {
+          <div class="handoff-error" role="alert">
+            <app-icon name="triangle-alert" [size]="14" />
+            {{ 'handoff.editOverBudget' | t }}
+          </div>
+        }
+        @if (editedPreview() ?? preview(); as handoff) {
+          <div class="preview-heading">
+            <div>
+              <h3>{{ handoff.title }}</h3>
+              @if (handoff.sources.length === 1) {
+                <span class="preview-source" [title]="handoff.sources[0].terminalName">
+                  {{ handoff.sources[0].terminalName }}
+                </span>
+              }
+              <span>
+                @if (handoff.sources.length !== 1) {
+                  {{ handoff.sources.length }} Agent ·
+                }
+                @if (!editOverBudget()) {
+                  {{ handoff.estimatedTokens }}/{{ handoff.tokenBudget }} tokens
+                }
+                @if (dirty()) {
+                  · {{ 'settings.unsaved' | t }}
+                }
+                @if (handoff.redactions) {
+                  · {{ 'handoff.redactionCount' | t: { count: handoff.redactions } }}
+                }
+              </span>
+            </div>
+            <div class="preview-actions">
+              <button
+                type="button"
+                class="save-changes"
+                [disabled]="
+                  busy() || editOverBudget() || !dirty() || !taskDraft().trim() || !nextDraft().trim()
+                "
+                (click)="saveChanges()"
+              >
+                {{ 'handoff.saveChanges' | t }}
+              </button>
+              @if (projectEnabled()) {
+                <button type="button" data-testid="handoff-project" [title]="'project.title' | t"
+                  [disabled]="busy() || dirty()" (click)="projectRequested.emit(handoff.id)">
+                  <app-icon name="bookmark" [size]="13" /> {{ 'project.title' | t }}
+                </button>
+              }
+              <button
+                type="button"
+                [title]="'handoff.exportMarkdown' | t"
+                [disabled]="busy() || editOverBudget()"
+                (click)="exported.emit({ handoff, format: 'md' })"
+              >
+                <app-icon name="download" [size]="13" /> MD
+              </button>
+              <button
+                type="button"
+                [title]="'handoff.exportJson' | t"
+                [disabled]="busy() || editOverBudget()"
+                (click)="exported.emit({ handoff, format: 'json' })"
+              >
+                <app-icon name="download" [size]="13" /> JSON
+              </button>
+            </div>
+          </div>
+
+          @if (previewIsThin()) {
+            <div class="handoff-thin" role="status">
+              <app-icon name="triangle-alert" [size]="14" />
+              <span>
+                <strong>{{ 'handoff.thinTitle' | t }}</strong>
+                <small>{{ 'handoff.thinHelp' | t }}</small>
+              </span>
+            </div>
+          }
+
+          <div class="package-preview">
+            <p class="edit-help">{{ 'handoff.editHelp' | t }}</p>
+            <section>
+              <h4>{{ 'handoff.task' | t }}</h4>
+              <textarea
+                [attr.aria-label]="'handoff.editTask' | t"
+                [disabled]="busy()"
+                [ngModel]="taskDraft()"
+                (ngModelChange)="taskDraft.set($event)"
+              ></textarea>
+            </section>
+            <section>
+              <h4>{{ 'handoff.summary' | t }}</h4>
+              <p>{{ handoff.summary }}</p>
+            </section>
+            <div class="state-columns">
+              <section>
+                <h4>{{ 'handoff.completed' | t }}</h4>
+                <ul>
+                  @for (item of handoff.completed; track item) {
+                    <li>{{ item }}</li>
+                  } @empty {
+                    <li>{{ 'handoff.noneRecorded' | t }}</li>
+                  }
+                </ul>
+              </section>
+              <section>
+                <h4>{{ 'handoff.pending' | t }}</h4>
+                <ul>
+                  @for (item of handoff.pending; track item) {
+                    <li>{{ item }}</li>
+                  } @empty {
+                    <li>{{ 'handoff.noneRecorded' | t }}</li>
+                  }
+                </ul>
+              </section>
+            </div>
+            <section>
+              <h4>{{ 'handoff.changedFiles' | t }}</h4>
+              <p class="mono">
+                {{ handoff.changedFiles.join('\n') || ('handoff.noneRecorded' | t) }}
+              </p>
+            </section>
+            <section>
+              <h4>{{ 'handoff.nextAction' | t }}</h4>
+              <textarea
+                [attr.aria-label]="'handoff.editNext' | t"
+                [disabled]="busy()"
+                [ngModel]="nextDraft()"
+                (ngModelChange)="nextDraft.set($event)"
+              ></textarea>
+            </section>
+          </div>
+
+          <footer class="send-bar">
+            <label>
+              <span>{{ 'handoff.sendTo' | t }}</span>
+              <select
+                [ngModel]="targetSelection()"
+                (ngModelChange)="targetSelection.set($event)"
+              >
+                @if (availableAgents().length) {
+                  <optgroup [label]="'handoff.groupNewSession' | t">
+                    @for (agent of availableAgents(); track agent) {
+                      <option [value]="'new:' + agent">
+                        {{ 'handoff.newSessionOption' | t: { agent: agentDisplayName(agent) } }}
+                      </option>
+                    }
+                  </optgroup>
+                }
+                @if (targetTerminals().length) {
+                  <optgroup [label]="'handoff.groupExistingTerminal' | t">
+                    @for (terminal of targetTerminals(); track terminal.id) {
+                      <option [value]="'terminal:' + terminal.id">
+                        {{ terminal.name }} · {{ terminal.agentType }} · {{ terminal.model }}
+                      </option>
+                    }
+                  </optgroup>
+                }
+              </select>
+            </label>
+            <button
+              type="button"
+              class="btn btn-primary btn-sm"
+              [disabled]="
+                busy() ||
+                editOverBudget() ||
+                !targetSelection() ||
+                !taskDraft().trim() ||
+                !nextDraft().trim()
+              "
+              (click)="emitSend(handoff)"
+            >
+              <app-icon name="play" [size]="13" />
+              {{ 'handoff.sendAndContinue' | t }}
+            </button>
+          </footer>
+        } @else {
+          <div class="empty-preview">
+            <app-icon name="package" [size]="28" />
+            <strong>{{ 'handoff.emptyPreview' | t }}</strong>
+            <span>{{ 'handoff.emptyPreviewHelp' | t }}</span>
+          </div>
+        }
+      </main>
+    </div>
+  </section>
+</div>

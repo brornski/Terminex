@@ -1,0 +1,117 @@
+<main class="mail-window">
+  <header>
+    <div class="brand"><app-icon name="terminal" [size]="18" /> Terminex</div>
+    @if (state() !== 'ended') {
+      <span class="state" [class.connected]="ready()" role="status"
+        ><i></i>
+        {{
+          ready()
+            ? 'Connected'
+            : state() === 'reconnecting'
+              ? 'Reconnecting'
+              : 'Connecting'
+        }}
+      </span>
+      @if (minutes()) {
+        <span class="time" [class.warning]="expiring()">
+          {{ minutes() + ' min left' }}
+        </span>
+      }
+    }
+  </header>
+  @if (state() === 'ended') {
+    <section class="empty">
+      <app-icon name="shield" [size]="30" />
+      <h1>{{ 'Quick access ended' }}</h1>
+      <p>
+        {{
+          'This link was used, expired or the terminal closed. Open the latest notification or sign in to the workbench.'
+        }}
+      </p>
+      <a class="primary" [href]="base"
+        >{{ 'Open workbench' }} <app-icon name="external" [size]="15"
+      /></a>
+    </section>
+  } @else if (!terminal() && !workspace()) {
+    <section class="empty">
+      <app-icon name="refresh" [size]="24" />
+      <h1>{{ 'Connecting to the terminal…' }}</h1>
+      <p>
+        {{
+          'For a LAN link, make sure this device can reach the host.'
+        }}
+      </p>
+    </section>
+  } @else {
+    <section class="heading">
+      <div>
+        <span>{{ workspace() }} · {{ agent() }}</span>
+        <h1>{{ terminal() }}</h1>
+      </div>
+      <button type="button" (click)="end()">{{ 'Disconnect' }}</button>
+    </section>
+    <section
+      class="screen"
+      #output
+      tabindex="0"
+      [attr.aria-label]="'Recent terminal output'"
+    >
+      @if (text()) {
+        <pre>{{ text() }}</pre>
+      } @else {
+        <span>{{ 'Waiting for terminal output…' }}</span>
+      }
+    </section>
+    <footer>
+      <div class="keys" role="group" [attr.aria-label]="'Terminal keys'">
+        @for (key of keys; track key.action) {
+          <button
+            type="button"
+            [disabled]="!ready() || sending()"
+            (click)="send(key.action)"
+            [attr.aria-label]="key.en"
+            [title]="key.en"
+          >
+            {{ key.label }}
+          </button>
+        }
+      </div>
+      <div class="compose">
+        <textarea
+          rows="2"
+          [placeholder]="'Type a reply…'"
+          [attr.aria-label]="'Reply to terminal'"
+          [ngModel]="draft()"
+          (ngModelChange)="draft.set($event); delivered.set(false)"
+          (keydown)="submitKey($event)"
+          maxlength="4096"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        ></textarea>
+        <button
+          class="primary"
+          type="button"
+          [disabled]="sending() || !ready() || !draft().trim()"
+          (click)="send('text')"
+        >
+          {{ sending() ? 'Sending' : 'Send' }}
+          <app-icon name="upload" [size]="15" />
+        </button>
+      </div>
+      <div class="hint" role="status" [class.warning]="error() || !ready()">
+        @if (error()) {
+          {{ error() }}
+        } @else if (!ready()) {
+          {{ 'Reconnecting. Your draft is safe.' }}
+        } @else if (delivered()) {
+          <app-icon name="check" [size]="13" /> {{ 'Sent to terminal' }}
+        } @else {
+          {{
+            'Keys act immediately. Sending a reply also presses Enter.'
+          }}
+        }
+      </div>
+    </footer>
+  }
+</main>

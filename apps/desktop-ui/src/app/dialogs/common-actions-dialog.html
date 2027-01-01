@@ -1,0 +1,399 @@
+<section class="common-actions" aria-labelledby="common-actions-title">
+  @if (editor(); as draft) {
+    <div class="editor-layer" (click)="closeEditor()">
+      <form class="editor" aria-label="Action editor" (ngSubmit)="save()" (click)="$event.stopPropagation()">
+        <div class="editor-heading">
+          <app-icon [name]="isEditing() || editingSuggestionId() ? 'edit' : 'plus'" [size]="16" />
+          <h3>{{ editingSuggestionId() ? 'Edit suggestion' : (isEditing() ? 'Edit action' : 'Add action') }}</h3>
+          <button type="button" class="icon" aria-label="Close editor" [disabled]="saving()" (click)="closeEditor()">
+            <app-icon name="x" [size]="16" />
+          </button>
+        </div>
+        <fieldset class="fields" (focusin)="rememberField($event)" [disabled]="saving() || readOnly() || discarding()">
+          <div class="name-row">
+            <label>Name
+              <input #editorName name="name" required maxlength="100" placeholder="Example: Frontend dev server"
+                [ngModel]="draft.name" (ngModelChange)="patchEditor({ name: $event })" />
+            </label>
+            <label>Category
+              <select name="category" [ngModel]="draft.category || 'custom'" (ngModelChange)="patchEditor({ category: $event })">
+                @for (item of categories; track item.value) { <option [value]="item.value">{{ item.label }}</option> }
+              </select>
+            </label>
+          </div>
+          <label>Command
+            <input name="command" class="command" required maxlength="4000" placeholder="npm run dev" spellcheck="false"
+              [ngModel]="draft.command" (ngModelChange)="patchEditor({ command: $event })" />
+            <small>Enter a single command. Start it manually after saving.</small>
+          </label>
+          <div class="directory-editor">
+            <label>Working directory
+              <input name="directory" required maxlength="2000" spellcheck="false" placeholder="Absolute path on host"
+                [ngModel]="draft.workingDirectory" (ngModelChange)="patchEditor({ workingDirectory: $event })" />
+            </label>
+            <div class="directory-actions">
+              @if (canPickDirectory) {
+                <button type="button" [disabled]="selectingDirectory()" (click)="selectWorkingDirectory()">
+                  <app-icon name="folder" [size]="13" />{{ selectingDirectory() ? 'Choosing…' : 'Choose folder' }}
+                </button>
+              }
+              <button type="button" [disabled]="draft.workingDirectory === workspace().projectPath"
+                (click)="patchEditor({ workingDirectory: workspace().projectPath })">Use project root</button>
+            </div>
+          </div>
+          <fieldset class="environment-editor">
+            <legend>Environment variables <small>{{ environmentRows().length }} / {{ maxEnvironmentVariables }}</small></legend>
+            <small>Values apply literally to this terminal only. Restart the command after changes.</small>
+            @for (row of environmentRows(); track $index; let index = $index) {
+              <div class="environment-row">
+                <input [name]="'envName' + index" [attr.aria-label]="'Variable name ' + (index + 1)"
+                  placeholder="NODE_ENV" spellcheck="false" [ngModel]="row.name" (ngModelChange)="patchEnvironment(index, { name: $event })" />
+                <textarea [name]="'envValue' + index" [attr.aria-label]="'Variable value ' + (index + 1)" placeholder="Optional value"
+                  rows="1" [maxlength]="maxEnvironmentValueLength" spellcheck="false" [ngModel]="row.value"
+                  (ngModelChange)="patchEnvironment(index, { value: $event })"></textarea>
+                <button type="button" class="icon danger" [attr.aria-label]="'Remove variable ' + (index + 1)"
+                  (click)="removeEnvironment(index)"><app-icon name="x" [size]="14" /></button>
+              </div>
+            }
+            <button type="button" [disabled]="environmentRows().length >= maxEnvironmentVariables" (click)="addEnvironment()">
+              <app-icon name="plus" [size]="13" />Add variable
+            </button>
+          </fieldset>
+          <label>Description
+            <input name="description" maxlength="2000" placeholder="Optional purpose, prerequisites or URL"
+              [ngModel]="draft.description" (ngModelChange)="patchEditor({ description: $event })" />
+          </label>
+          @if (mergeTarget(); as existing) {
+            <p class="merge-hint" role="status">
+              Same directory, command and environment as “{{ existing.name }}”. {{ isEditing() ? 'Saving merges the actions and keeps open terminals.' : 'Saving keeps the existing action.' }}
+            </p>
+          }
+        </fieldset>
+        <footer class="editor-footer">
+          @if (discarding()) {
+            <p role="alert">Discard unsaved changes?</p>
+            <button type="button" #resumeEditing (click)="continueEditing()">Keep editing</button>
+            <button type="button" class="danger" (click)="closeEditor(true)">Discard changes</button>
+          } @else {
+            @if (error() || (editorError() && (invalidSave() || editorChanged()))) {
+              <p class="field-error" role="alert">{{ error() || editorError() }}</p>
+            }
+            <button type="button" [disabled]="saving()" (click)="closeEditor()">Cancel</button>
+            <button type="submit" class="primary" [disabled]="busy() || selectingDirectory()" title="Ctrl + S">
+              @if (saving()) { <span class="loading loading-spinner loading-xs"></span> }
+              @else { <app-icon name="check" [size]="14" /> }
+              {{ editingSuggestionId() ? 'Update suggestion' : (mergeTarget() ? (isEditing() ? 'Merge' : 'Keep existing') : 'Save') }}
+            </button>
+          }
+        </footer>
+      </form>
+    </div>
+  }
+
+  <div class="library" [inert]="!!editor()">
+    <header class="actions-head">
+      <div class="heading">
+        <span class="mark"><app-icon name="command" [size]="18" /></span>
+        <div>
+          <h2 id="common-actions-title">Common actions</h2>
+          <small [title]="workspace().projectPath">{{ workspace().name }}</small>
+        </div>
+      </div>
+      @if (!readOnly()) {
+        <div class="manual-actions">
+          <button type="button" [disabled]="busy()" (click)="add()">
+            <app-icon name="plus" [size]="14" />Add manually
+          </button>
+          <button type="button" [disabled]="busy()" title="Launch your IDE  in the project directory" (click)="add(true)">
+            <app-icon name="external" [size]="14" />Add IDE  action
+          </button>
+        </div>
+        <div class="recognition-tools">
+          @if (selectedAgent() && !review()?.waiting) {
+            <label class="agent-picker" title="Choose an idle project Agent">
+              <app-icon name="bot" [size]="15" />
+              <select aria-label="Scan Agent" [disabled]="busy()"
+                [ngModel]="selectedAgent()!.id" (ngModelChange)="agentId.set($event)">
+                @for (agent of agents(); track agent.id) { <option [value]="agent.id">{{ agent.name }}</option> }
+              </select>
+            </label>
+          }
+          <button type="button" class="primary recognize-button" [disabled]="!available || busy() || review()?.waiting"
+            title="Check project settings and suggest actions for review" (click)="agents().length ? recognize() : agentRequested.emit()">
+            @if (review()?.waiting) { <span class="loading loading-spinner loading-xs"></span> }
+            @else { <app-icon name="sparkles" [size]="14" /> }
+            {{ review()?.waiting ? 'Scanning…' : (agents().length ? 'Scan project' : 'Start agent and scan') }}
+          </button>
+        </div>
+      }
+    </header>
+
+    <div class="actions-toolbar">
+      <div class="list-tabs" role="tablist" aria-label="Action list">
+        <button type="button" id="saved-tab" role="tab" aria-controls="actions-list"
+          [attr.aria-selected]="activeTab() === 'saved'" (click)="switchTab('saved')"
+          (keydown.arrowright)="suggestionsTab.focus(); switchTab('suggestions')" #savedTab>
+          Saved <b>{{ savedRows().length }}</b>
+        </button>
+        <button type="button" [hidden]="readOnly()" id="suggestions-tab" role="tab" aria-controls="actions-list"
+            [attr.aria-selected]="activeTab() === 'suggestions'" (click)="switchTab('suggestions')"
+            (keydown.arrowleft)="savedTab.focus(); switchTab('saved')" #suggestionsTab>
+            Suggestions <b>{{ review()?.waiting ? '…' : (review()?.suggestions?.length ?? 0) }}</b>
+        </button>
+      </div>
+      @if (activeTab() === 'saved' && (runningCount() || failedCount() || status() === 'active' || status() === 'failed')) {
+        <div class="quick-filters" role="group" aria-label="Quick filters">
+          <button type="button" class="running" [attr.aria-pressed]="status() === 'active'"
+            title="Show starting and running actions" (click)="toggleStatus('active')">
+            <i></i>Running {{ runningCount() }}
+          </button>
+          <button type="button" class="failed" [attr.aria-pressed]="status() === 'failed'" (click)="toggleStatus('failed')">
+            <i></i>Failed {{ failedCount() }}
+          </button>
+        </div>
+      }
+    </div>
+
+    @if (error() && !editor()) {
+      <div class="notice error" role="alert">
+        <app-icon name="triangle-alert" [size]="14" /><span>{{ error() }}</span>
+        <button type="button" class="icon" aria-label="Dismiss error" (click)="error.set('')"><app-icon name="x" [size]="14" /></button>
+      </div>
+    }
+    @if (!available || readOnly()) {
+      <p class="notice"><app-icon name="info" [size]="14" />{{ readOnly() ? 'Read-only access lets you view actions and copy commands.' : 'Connect to the desktop app to scan or run actions. You can edit them manually here.' }}</p>
+    }
+
+    @if (activeTab() === 'saved' && savedRows().length) {
+      <div class="saved-filters">
+        <label class="search">
+          <app-icon name="search" [size]="15" />
+          <input #searchInput type="search" aria-label="Search actions" placeholder="Search name, command or folder"
+            [value]="search()" (input)="search.set(searchInput.value); removeId.set('')" (keydown.escape)="search.set('')" />
+          @if (search()) {
+            <button type="button" class="icon" aria-label="Clear search" (click)="search.set(''); searchInput.focus()">
+              <app-icon name="x" [size]="14" />
+            </button>
+          } @else { <kbd>Ctrl F</kbd> }
+        </label>
+        <div class="layout-switch" role="group" aria-label="Action layout">
+          <button type="button" title="Show only names and buttons" [attr.aria-pressed]="compact()" (click)="setCompact(true)">
+            <app-icon name="rows" [size]="14" />Compact
+          </button>
+          <button type="button" title="Show commands, folders and status" [attr.aria-pressed]="!compact()" (click)="setCompact(false)">
+            <app-icon name="grid" [size]="14" />Details
+          </button>
+        </div>
+        <select aria-label="Filter by category" [ngModel]="category()" (ngModelChange)="category.set($event); removeId.set('')">
+          <option value="all">All categories</option>
+          @for (item of categories; track item.value) { <option [value]="item.value">{{ item.label }}</option> }
+        </select>
+        <select aria-label="Filter by status" [ngModel]="status()" (ngModelChange)="status.set($event); removeId.set('')">
+          <option value="all">All statuses</option>
+          <option value="active">Starting or running</option>
+          @for (item of statusOptions; track item[0]) { <option [value]="item[0]">{{ item[1] }}</option> }
+        </select>
+        @if (filtersActive()) {
+          <button type="button" class="reset" title="Clear filters" aria-label="Clear filters" (click)="clearFilters()">
+            {{ filteredRows().length }} / {{ savedRows().length }} <app-icon name="x" [size]="13" />
+          </button>
+        }
+      </div>
+    }
+
+    <div class="list-area" id="actions-list" role="tabpanel" [attr.aria-labelledby]="activeTab() + '-tab'">
+      @if (activeTab() === 'saved' || readOnly()) {
+        @if (sortFeedback(); as feedback) {
+          <span role="status" class="sr-only">{{ feedback.message }}</span>
+        }
+        <div class="actions-grid" [class.compact]="compact()" [class.viewer]="readOnly()"
+          [appActionOrder]="sortOrder()" (actionMoved)="moveAction($event)">
+          @for (row of filteredRows(); track row.action.id) {
+            @let action = row.action;
+            @let processing = pending()?.id === action.id;
+            <article class="saved-action action-card" [class.active-action]="row.active" [attr.data-action-id]="action.id"
+              [class.failed-action]="row.state === 'failed'" [attr.aria-busy]="processing"
+              [class.expanded-tools]="moreId() === action.id" [class.confirming]="removeId() === action.id"
+              [attr.aria-label]="action.name + ', ' + (processing ? pending()!.label : statusLabels[row.state])">
+              <div class="action-name">
+                @if (!readOnly() && filteredRows().length > 1) {
+                  @let sorted = sortFeedback()?.id === action.id;
+                  <button type="button" class="icon sort-handle" [value]="action.id" [disabled]="!sortOrder().length"
+                    [class.order-saved]="sorted" [title]="sorted ? 'Order saved' : 'Drag or use ↑ or ↓  to reorder'"
+                    [attr.aria-label]="'Reorder ' + action.name + ', use arrow keys'"
+                    aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Home End">
+                    <app-icon [name]="sorted ? 'check' : 'grip-vertical'" [size]="16" />
+                  </button>
+                }
+                @if (!compact()) {
+                  <span class="category-icon" [attr.data-category]="row.category"><app-icon [name]="categoryIcons[row.category]" [size]="16" /></span>
+                }
+                <strong [title]="compact() ? action.name + ' · ' + statusLabels[row.state] + '\n' + action.command + '\n' + action.workingDirectory : action.name">{{ action.name }}</strong>
+                @if (!compact()) {
+                  <small class="action-status" [class.running]="row.active" [class.failed]="row.state === 'failed'"
+                    [class.completed]="row.state === 'completed'">
+                    @if (processing) { <span class="loading loading-spinner loading-xs"></span> }
+                    @else { <i></i> }
+                    {{ processing ? pending()!.label : statusLabels[row.state] }}
+                  </small>
+                } @else if (processing) {
+                  <span class="loading loading-spinner loading-xs" [title]="pending()!.label"></span>
+                }
+              </div>
+              @if (!compact()) {
+                <div class="command-line">
+                  <code [title]="action.command">{{ action.command }}</code>
+                  <button type="button" class="icon copy-command" [attr.aria-label]="'Copy ' + action.name + ' command'"
+                    title="Copy command" (click)="copyCommand(action)"><app-icon name="copy" [size]="13" /></button>
+                </div>
+                <div class="card-details">
+                  <span class="category-tag">{{ categoryLabel(action) }}</span>
+                  <small class="directory" [title]="action.workingDirectory">
+                    <app-icon name="folder" [size]="12" />{{ relativeDirectory(action.workingDirectory) }}
+                  </small>
+                </div>
+                @if (action.description) { <p class="action-description" [title]="action.description">{{ action.description }}</p> }
+                @if (environmentNames(action).length) {
+                  <small class="environment-summary" [title]="environmentNames(action).join(', ')">
+                    {{ environmentNames(action).length }} variables · {{ environmentNames(action).join(', ') }}
+                  </small>
+                }
+                @if (row.state === 'failed') {
+                  <p class="failure-hint">Check the console for errors before retrying.</p>
+                }
+              }
+              <div class="card-buttons">
+                @if (removeId() === action.id && !readOnly()) {
+                  <span class="remove-note">Keep the terminal open</span>
+                  <button type="button" (click)="removeId.set('')">Cancel</button>
+                  <button type="button" class="danger" [disabled]="busy()" (click)="remove(action.id)">Remove</button>
+                } @else {
+                  @if (!row.active && !readOnly()) {
+                    <button type="button" class="run" [disabled]="!available || busy()" (click)="run(action.id)">
+                      <app-icon name="play" [size]="13" />{{ row.state === 'failed' ? 'Retry' : 'Start' }}
+                    </button>
+                  }
+                  @if (row.hasConsole) {
+                    <button type="button" class="console" [class.run]="row.active" title="Open console" aria-label="Console" (click)="console(action)">
+                      <app-icon name="terminal" [size]="13" /><span>Console</span>
+                    </button>
+                  }
+                  @if (!readOnly()) {
+                    <button type="button" class="icon pin-action" [disabled]="busy()"
+                      [attr.aria-pressed]="!!action.pinned"
+                      [attr.aria-label]="(action.pinned ? 'Unpin ' : 'Pin to bottom ') + action.name"
+                      [title]="action.pinned ? 'Unpin' : 'Pin to bottom'" (click)="togglePin(action)">
+                      <app-icon name="pin" [size]="14" />
+                    </button>
+                  }
+                  @if (compact() && !readOnly()) {
+                    <button type="button" class="icon more-actions" [attr.aria-label]="action.name + ' actions'"
+                      [attr.aria-expanded]="moreId() === action.id" (click)="moreId.set(moreId() === action.id ? '' : action.id)">
+                      <app-icon name="more" [size]="16" />
+                    </button>
+                  }
+                  @if (!readOnly() || compact()) {
+                    <div class="card-tools">
+                      @if (row.active && !readOnly()) {
+                        <button type="button" class="icon stop" title="Stop" aria-label="Stop" [disabled]="!available || busy()"
+                          (click)="stop(action.id)"><app-icon name="square" [size]="13" /></button>
+                        <button type="button" class="icon" title="Restart" aria-label="Restart" [disabled]="!available || busy()"
+                          (click)="run(action.id, true)"><app-icon name="refresh" [size]="14" /></button>
+                      }
+                      @if (compact()) {
+                        <button type="button" class="icon copy-command" [attr.aria-label]="'Copy ' + action.name + ' command'"
+                          title="Copy command" (click)="copyCommand(action)"><app-icon name="copy" [size]="14" /></button>
+                      }
+                      @if (!readOnly()) {
+                        <button type="button" class="icon" title="Edit" [disabled]="busy()" (click)="edit(action)">
+                          <app-icon name="edit" [size]="14" /><span class="sr-only">Edit</span>
+                        </button>
+                        <button type="button" class="icon" title="Duplicate action" [disabled]="busy()" (click)="duplicate(action)">
+                          <app-icon name="boxes" [size]="14" /><span class="sr-only">Duplicate</span>
+                        </button>
+                        <button type="button" class="icon danger" title="Remove shortcut" [disabled]="busy()" (click)="removeId.set(action.id)">
+                          <app-icon name="trash" [size]="14" /><span class="sr-only">Remove</span>
+                        </button>
+                      }
+                    </div>
+                  }
+                }
+              </div>
+            </article>
+          } @empty {
+            <div class="empty-state">
+              @if (savedRows().length) {
+                <app-icon name="search" [size]="26" /><h3>No matching actions</h3>
+                <p>Try another search or clear the filters.</p>
+                <button type="button" (click)="clearFilters()">Clear filters</button>
+              } @else {
+                <app-icon name="command" [size]="28" /><h3>No actions yet</h3>
+                @if (!readOnly()) {
+                  <p>Save development, test and build commands here to run them and track their status.</p>
+                  <button type="button" class="run" [disabled]="busy()" (click)="add()"><app-icon name="plus" [size]="14" />Add your first action</button>
+                }
+              }
+            </div>
+          }
+        </div>
+      } @else {
+          <div class="recognition-progress" aria-label="Scan progress"><span [class.current]="review()?.waiting">1 · Scan project</span><i>→</i><span [class.current]="review() && !review()?.waiting">2 · Review suggestions</span><i>→</i><span>3 · Add actions</span></div>
+          @if (review()?.waiting) {
+            <div class="waiting-state" role="status"><span class="loading loading-spinner loading-sm"></span><div><h3>{{ review()?.phase === 'starting' ? 'Starting Agent for scan' : 'agent is scanning the project' }}</h3><p>Suggestions will appear here when ready.</p></div></div>
+            <div class="action-buttons progress-buttons">
+              @if (review()?.terminalId) { <button type="button" class="secondary" (click)="recognitionAgentRequested.emit(review()!.terminalId!)">View Agent progress</button> }
+              <button type="button" class="ghost" (click)="actions.discard(workspace().id)">Cancel scan</button>
+            </div>
+            <details class="import-fallback"><summary>Import Agent suggestions as JSON</summary><textarea class="json" aria-label="Agent suggestions JSON" rows="4" [ngModel]="importJson()" (ngModelChange)="importJson.set($event)"></textarea><button type="button" class="secondary" [disabled]="!importJson().trim()" (click)="importSuggestions()">Review imported suggestions</button></details>
+          } @else if (review(); as result) {
+            @if (result.error) { <p class="notice error" role="alert">{{ result.error }}</p> }
+            @if (result.suggestions.length) {
+              <div class="review-toolbar"><span>Choose actions to add. You can edit them before saving.</span><div class="action-buttons"><button type="button" class="ghost" (click)="selectAll(true)">Select all</button><button type="button" class="ghost" (click)="selectAll(false)">Clear selection</button></div></div>
+              <div class="actions-grid">
+                @for (item of result.suggestions; track item.id) {
+                  <article class="suggestion action-card" [class.selected]="item.selected">
+                    <input type="checkbox" class="checkbox checkbox-sm" [attr.aria-label]="'Add ' + item.name" [ngModel]="item.selected" (ngModelChange)="actions.editSuggestion(workspace().id, item.id, { selected: $event })" />
+                    <div class="action-summary">
+                      <div class="action-name"><strong>{{ item.name }}</strong><span class="category-tag">{{ categoryLabel(item) }}</span></div>
+                      <code [title]="item.command">{{ item.command }}</code>
+                      @if (item.description) { <p class="action-description" [title]="item.description">{{ item.description }}</p> }
+                      <small class="directory suggestion-directory">Working directory: {{ item.workingDirectory }}</small>
+                      @if (environmentNames(item).length) {
+                        <details class="suggestion-environment">
+                          <summary>{{ environmentNames(item).length }} variables · {{ environmentNames(item).join(', ') }}</summary>
+                          <dl>
+                            @for (variable of environmentEntries(item); track variable.name) {
+                              <dt>{{ variable.name }}</dt><dd>{{ variable.value === '' ? '(empty)' : variable.value }}</dd>
+                            }
+                          </dl>
+                        </details>
+                      } @else { <small class="environment-summary">Inherits the host environment. No extra variables found.</small> }
+                    </div>
+                    <button type="button" class="secondary" (click)="editSuggestion(item)">Edit</button>
+                  </article>
+                }
+              </div>
+            } @else if (!result.error) { <div class="empty-state"><h3>{{ result.duplicateCount ? 'All actions already saved' : 'No actions found' }}</h3><p>Scan again or add a command manually.</p></div> }
+            @if (result.duplicateCount) { <p class="list-note">Skipped {{ result.duplicateCount }} duplicates.</p> }
+          } @else {
+            <div class="empty-state"><app-icon name="sparkles" [size]="28" /><h3>Find common project commands</h3><p>Choose an idle agent or start a new agent to scan the project.</p><p>Review suggestions before adding them.</p></div>
+          }
+      }
+    </div>
+    @if (!readOnly() && activeTab() === 'suggestions' && review() && !review()?.waiting) {
+      <footer class="review-footer">
+        <small>Saving does not start these actions.</small>
+        <button type="button" [disabled]="busy()" (click)="actions.discard(workspace().id); switchTab('saved')">Discard suggestions</button>
+        <button type="button" class="primary" [disabled]="busy() || !selectedCount() || !!editor()" (click)="confirm()">
+          Add {{ selectedCount() }} actions
+        </button>
+      </footer>
+    }
+    @if (message()) {
+      <div class="notice success" role="status">
+        <app-icon name="check" [size]="15" /><span>{{ message() }}</span>
+        <button type="button" class="icon" (click)="message.set('')" aria-label="Dismiss"><app-icon name="x" [size]="14" /></button>
+      </div>
+    }
+  </div>
+</section>

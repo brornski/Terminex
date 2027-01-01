@@ -1,0 +1,242 @@
+/* ---------------------------------------------------------------------------
+   New agent session dialogs
+
+   Loaded next to agent-dialog.scss by the launch shell and the three agent
+   forms it frames. Kept apart from the shared dialog styles so the chrome the
+   launch windows alone use does not weigh on every other dialog.
+   --------------------------------------------------------------------------- */
+
+/* Header, installation banner, form, footer. */
+.agent-dialog.compact {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  width: min(560px, 100%);
+  > header {
+    flex: 0 0 68px;
+  }
+  > footer {
+    flex-shrink: 0;
+  }
+}
+
+.launch-directory {
+  display: grid;
+  gap: 4px;
+  padding: 8px 17px;
+  border-bottom: 1px solid var(--border);
+}
+
+.launch-directory-label {
+  color: var(--text-secondary);
+  font-weight: 560;
+  font-size: var(--ui-text-11);
+}
+
+.launch-directory-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.launch-directory-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-field);
+  color: var(--text);
+  background: var(--surface-inset);
+  font: var(--ui-text-11)/1.4 var(--mono);
+  text-overflow: ellipsis;
+
+  &:focus {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-primary) 11%, transparent);
+  }
+}
+
+.launch-directory button {
+  flex-shrink: 0;
+}
+
+.installation-line {
+  display: grid;
+  min-height: 34px;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 17px;
+  border-bottom: 1px solid var(--border);
+  color: var(--color-success);
+  background: var(--success-soft);
+  font-size: var(--ui-text-10);
+
+  i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-success);
+  }
+
+  code {
+    color: var(--text-muted);
+    font: var(--ui-text-9)/1 var(--mono);
+  }
+
+  /* The way out of the state the banner is reporting, so a missing CLI is not a dead end. */
+  .install-link {
+    min-height: 22px;
+    padding: 0 9px;
+    border: 1px solid currentcolor;
+    border-radius: var(--radius-selector);
+    color: inherit;
+    background: transparent;
+    font-size: var(--ui-text-10);
+
+    &:hover {
+      background: color-mix(in srgb, currentcolor 12%, transparent);
+    }
+  }
+
+  &.unavailable {
+    color: var(--color-warning);
+    background: var(--warning-soft);
+
+    i {
+      background: var(--color-warning);
+    }
+  }
+}
+
+.form-grid {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: 15px 14px;
+  padding: 18px;
+
+  .wide {
+    grid-column: 1 / -1;
+  }
+
+  /* Caption above field. Side by side, a long profile name squeezes the select next to it down to
+     a few unreadable characters, and the columns stop lining up across the two grid tracks. */
+  > label {
+    display: grid;
+    min-width: 0;
+    align-items: start;
+    gap: 7px;
+
+    > span {
+      min-height: 16px;
+      color: var(--text-secondary);
+      font-size: var(--ui-text-11);
+      font-weight: 600;
+      line-height: 16px;
+    }
+
+    > input,
+    > select {
+      width: 100%;
+      height: 36px;
+    }
+
+    > small {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--ui-text-9);
+      line-height: 1.45;
+    }
+
+    > small.account-warning {
+      color: var(--color-warning);
+    }
+  }
+
+  /* The free-text fields are recessed so they read as entry points next to the selects. */
+  .session-name-field input,
+  .model-field input {
+    background: color-mix(in oklab, var(--surface-inset) 90%, var(--surface-raised));
+  }
+
+  /* A checkbox and its wording belong on one line; the rules above stack labelled fields. Keyed on
+     every checkbox row rather than one of them, so a new option cannot fall back to a field's
+     full-width input and render its box as a large square with the wording run together. */
+  > label.checkbox-control {
+    display: flex;
+    align-items: start;
+
+    > input {
+      width: 13px;
+      height: 13px;
+      margin-top: 2px;
+      padding: 0;
+    }
+
+    > span {
+      display: grid;
+      gap: 2px;
+
+      small {
+        color: var(--text-muted);
+        font-size: var(--ui-text-9);
+        line-height: 1.35;
+      }
+    }
+  }
+}
+
+.account-warning {
+  margin-top: 2px;
+  color: var(--color-warning);
+  font-size: var(--ui-text-9);
+}
+
+/*
+   An account that is not signed in yet. Louder than .account-warning because launching anyway
+   drops the user straight into the CLI's own login prompt, which otherwise looks like the
+   picked account was ignored.
+   --------------------------------------------------------------------------- */
+.account-blocker {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 5px 0 0;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in oklab, var(--color-warning) 52%, transparent);
+  border-radius: var(--radius-field);
+  color: var(--color-warning);
+  background: color-mix(in oklab, var(--color-warning) 12%, transparent);
+  font-size: var(--ui-text-10);
+  line-height: 1.45;
+
+  app-icon {
+    flex: 0 0 auto;
+    margin-top: 1px;
+  }
+}
+
+app-icon.spinning {
+  animation: session-center-spin 900ms linear infinite;
+}
+
+@media (max-width: 720px) {
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .form-grid .wide {
+    grid-column: auto;
+  }
+}
+.launch-blocked-reason {
+  margin: 10px 0 0;
+  color: var(--color-warning);
+  font-size: var(--ui-text-11);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}

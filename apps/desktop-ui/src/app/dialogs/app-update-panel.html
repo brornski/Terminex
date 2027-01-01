@@ -1,0 +1,194 @@
+<section class="update-panel" aria-labelledby="update-heading">
+  @let result = updates.result();
+  @let currentVersion = result?.currentVersion || installedVersion();
+  <header class="update-heading maintenance-heading">
+    <span class="maintenance-icon"><app-icon name="download" [size]="19" /></span>
+    <h2 id="update-heading">{{ 'update.section' | t }}</h2>
+    <div class="version-line maintenance-subtitle">
+      @if (currentVersion) {
+        <p>{{ 'update.currentVersion' | t: { version: currentVersion } }}</p>
+      }
+      <app-project-links />
+    </div>
+    <button
+      type="button"
+      class="maintenance-action"
+      [attr.aria-busy]="updates.checking()"
+      [disabled]="!updates.desktop || busy()"
+      (click)="check()"
+    >
+      <app-icon name="refresh" [size]="14" />
+      {{ (updates.checking() ? 'update.checking' : 'update.check') | t }}
+    </button>
+  </header>
+
+  @if (!updates.desktop) {
+    <p class="muted">{{ 'update.desktopOnly' | t }}</p>
+  }
+  @if (updates.error(); as failure) {
+    <p class="feedback error" role="alert">
+      <strong>{{ 'update.failed' | t }}</strong>
+      <span>{{ failure }}</span>
+    </p>
+  }
+  @if (result?.updateAvailable && result) {
+    <div class="release-card">
+      <div class="release-title">
+        <app-icon name="download" [size]="18" />
+        <strong>{{ 'update.available' | t: { version: result.latestVersion } }}</strong>
+      </div>
+      @if (updates.downloading()) {
+        <div class="download-state" role="status">
+          @if (updates.progress(); as progress) {
+            @if (progress.verifying) {
+              <span>{{ 'update.verifying' | t }}</span>
+            } @else {
+              <span>{{
+                'update.downloadingFrom' | t: { source: 'update.source.' + progress.source | t }
+              }}</span>
+              @if (percent() !== null) {
+                <span>{{ percent() }}%</span>
+              }
+            }
+          } @else {
+            <span>{{ 'update.preparing' | t }}</span>
+          }
+        </div>
+        <progress
+          [attr.value]="percent()"
+          max="100"
+          [attr.aria-label]="'update.downloadProgress' | t"
+        ></progress>
+      } @else if (updates.ready()) {
+        <p class="feedback" role="status">
+          {{ (updates.installerOpened() ? 'update.installerOpened' : 'update.ready') | t }}
+        </p>
+        @if (result.installMethod === 'restart') {
+          <p class="muted">{{ 'update.restartHint' | t }}</p>
+        }
+      } @else if (result.installMethod === 'manual' && result.installedViaNpm) {
+        <p class="muted">{{ 'update.npmManual' | t: { version: result.latestVersion } }}</p>
+      }
+      @if (updates.operationError(); as failure) {
+        <p class="feedback error" role="alert">{{ failure }}</p>
+      }
+      <div class="release-actions">
+        @if (updates.desktop && result.installMethod !== 'manual') {
+          @if (updates.ready()) {
+            <button
+              class="btn btn-primary btn-sm"
+              type="button"
+              [disabled]="busy()"
+              (click)="updates.install()"
+            >
+              {{
+                (updates.installing()
+                  ? 'update.installing'
+                  : result.installMethod === 'restart'
+                    ? 'update.installAndRestart'
+                    : 'update.openInstaller'
+                ) | t
+              }}
+            </button>
+          } @else {
+            <button
+              class="btn btn-primary btn-sm"
+              type="button"
+              [disabled]="busy()"
+              (click)="updates.download()"
+            >
+              {{
+                (updates.operationError() ? 'update.retryDownload' : 'update.downloadUpdate') | t
+              }}
+            </button>
+          }
+        }
+        <button class="btn btn-ghost btn-sm" type="button" (click)="updates.openReleasePage()">
+          {{ 'update.download' | t }}
+        </button>
+      </div>
+      @if (notes()) {
+        <details>
+          <summary>{{ 'update.releaseNotes' | t }}</summary>
+          <div class="release-notes" [innerHTML]="notes()"></div>
+        </details>
+      }
+    </div>
+  } @else if (result && !updates.error() && !updates.checking()) {
+    <p class="feedback current" role="status">
+      <app-icon name="check" [size]="15" />
+      @if (updates.channel() === 'stable' && currentVersion.includes('-beta.')) {
+        {{ 'update.channel.waiting' | t: { version: result.latestVersion } }}
+      } @else {
+        {{ 'update.upToDate' | t }}
+      }
+    </p>
+  }
+
+  <div class="update-options">
+    <div class="channel-picker">
+      <div class="channel-row">
+        <span id="channel-label">{{ 'update.channel.label' | t }}</span>
+        <div
+          class="channels"
+          role="radiogroup"
+          aria-labelledby="channel-label"
+          aria-describedby="channel-note"
+        >
+          @for (channel of ['stable', 'beta']; track channel) {
+            <label [class.chosen]="updates.channel() === channel">
+              <input
+                type="radio"
+                name="update-channel"
+                [value]="channel"
+                [disabled]="!updates.desktop || updates.downloading() || updates.installing()"
+                [checked]="updates.channel() === channel"
+                (change)="selectChannel(channel === 'beta' ? 'beta' : 'stable')"
+              />
+              {{ 'update.channel.' + channel | t }}
+            </label>
+          }
+        </div>
+      </div>
+      <p class="muted" id="channel-note">
+        {{
+          (updates.channel() === 'beta' ? 'update.channel.betaHelp' : 'update.channel.stableHelp')
+            | t
+        }}
+      </p>
+    </div>
+
+    <div class="source-picker">
+      <label class="update-source">
+        <span>{{ 'update.source.label' | t }}</span>
+        <select
+          class="select select-sm"
+          aria-describedby="source-note"
+          [disabled]="!updates.desktop || busy()"
+          [value]="updates.source()"
+          (change)="setSource($event)"
+        >
+          <option value="auto" [selected]="updates.source() === 'auto'">
+            {{ 'update.source.auto' | t }}
+          </option>
+          <option value="china" [selected]="updates.source() === 'china'">
+            {{ 'update.source.china' | t }}
+          </option>
+          <option value="official" [selected]="updates.source() === 'official'">
+            {{ 'update.source.official' | t }}
+          </option>
+        </select>
+      </label>
+      <p class="muted" id="source-note">{{ 'update.source.help' | t }}</p>
+    </div>
+    <label class="auto-check">
+      <input
+        type="checkbox"
+        [disabled]="!updates.desktop"
+        [checked]="updates.autoCheckEnabled()"
+        (change)="updates.setAutoCheckEnabled($any($event.target).checked)"
+      />
+      <span>{{ 'update.autoCheck' | t }}</span>
+    </label>
+  </div>
+</section>
