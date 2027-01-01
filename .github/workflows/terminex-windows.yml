@@ -31,5 +31,6 @@ jobs:
           if-no-files-found: error
           path: |
             artifacts/Terminex-Windows-x64.zip
+            src-tauri/icons/Terminex-12-Icons.zip
             src-tauri/icons/Terminex-Colors.zip
             src-tauri/icons/Terminex-Circle-Icons.zip

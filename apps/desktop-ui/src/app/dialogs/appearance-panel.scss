@@ -310,20 +310,41 @@ figure {
   column-gap: 12px;
 }
 
+.icon-picker {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.legacy-icons {
+  margin-top: 12px;
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+
+  summary span {
+    margin-left: 6px;
+    color: var(--text-secondary);
+    font-size: var(--ui-text-12);
+    font-weight: 400;
+  }
+}
+
 .icon-shape {
-  margin-bottom: 6px;
+  margin: 10px 0 6px;
   font-size: var(--ui-text-12);
   font-weight: 600;
   color: var(--text-secondary);
 }
 
-.icon-grid + .icon-shape {
-  margin-top: 12px;
-}
-
 .icon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 82px), 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+
+  @container (width < 640px) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @container (width < 440px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @container (width < 330px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   gap: 8px;
 
   .theme-card {
@@ -334,6 +355,7 @@ figure {
   }
 
   img { border-radius: 6px; }
+  span { overflow-wrap: anywhere; }
 
   app-icon {
     position: absolute;

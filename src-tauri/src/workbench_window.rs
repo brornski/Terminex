@@ -17,6 +17,7 @@ pub async fn open_workbench_window(window: WebviewWindow, id: String) -> Result<
     let label = format!("pane-{id}");
     let url = format!("index.html#pane={id}");
     let pane = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App(url.into()))
+        .background_color(crate::webview::WORKBENCH_BACKGROUND)
         .title("Termexo")
         .on_document_title_changed(|window, title| {
             if title.ends_with(" · Termexo") {

@@ -2,25 +2,33 @@ import { Injectable, computed, signal } from '@angular/core';
 import { invoke } from '@tauri-apps/api/core';
 import { isTauriRuntime, runtimeMode } from './tauri-runtime';
 
-const COLORS = ['Lime', 'Emerald', 'Marigold', 'Crimson', 'Amethyst', 'Graphite'] as const;
-type IconColor = (typeof COLORS)[number];
-// Keep the original square IDs so upgrades preserve an explicit choice.
-type IconChoice = IconColor | `${IconColor}-Circle`;
-const GROUPS = [
-  { shape: 'Circle', icons: COLORS.map(color => ({ color, id: `${color}-Circle` as const })) },
-  { shape: 'Square', icons: COLORS.map(color => ({ color, id: color })) },
+const COLORS = [
+  'Maroon', 'Crimson', 'Orange', 'Marigold', 'Lime', 'Emerald',
+  'Blue', 'Navy', 'Amethyst', 'Pink', 'Graphite', 'Transparent',
 ] as const;
-const DEFAULT_COLOR: IconChoice = 'Crimson-Circle';
-const PREVIEW_KEY = 'terminex.iconColor';
+const SILVER = ['Lime', 'Emerald', 'Marigold', 'Crimson', 'Amethyst', 'Graphite'] as const;
+type LegacyColor = (typeof SILVER)[number];
+// Keep both legacy IDs readable so saved choices survive the update.
+type IconChoice = `White-${(typeof COLORS)[number]}` | LegacyColor | `${LegacyColor}-Circle`;
+const DEFAULT_COLOR: IconChoice = 'White-Crimson';
+const ICON_KEY = 'terminex.iconColor';
 
 @Injectable({ providedIn: 'root' })
 export class AppIconService {
-  readonly groups = GROUPS;
-  private readonly options = GROUPS.flatMap(group => group.icons.map(icon => icon.id));
+  readonly icons = COLORS.map(color => ({ color, id: `White-${color}` as const }));
+  readonly legacyGroups = [
+    { shape: 'Circle', icons: SILVER.map(color => ({ color, id: `${color}-Circle` as const })) },
+    { shape: 'Square', icons: SILVER.map(color => ({ color, id: color })) },
+  ];
+  private readonly options: IconChoice[] = [
+    ...this.icons.map(icon => icon.id),
+    ...this.legacyGroups.flatMap(group => group.icons.map(icon => icon.id)),
+  ];
   readonly desktop = isTauriRuntime();
   readonly available = runtimeMode() !== 'remote';
   readonly active = signal<IconChoice>(DEFAULT_COLOR);
   readonly selected = signal<IconChoice>(DEFAULT_COLOR);
+  readonly legacySelected = computed(() => !this.selected().startsWith('White-'));
   readonly pending = computed(() => this.selected() !== this.active());
   readonly busy = signal(false);
   readonly error = signal('');
@@ -30,11 +38,21 @@ export class AppIconService {
   }
 
   label(color: IconChoice): string {
-    return color.endsWith('-Circle') ? 'Circle ' + color.slice(0, -7) : 'Square ' + color;
+    if (color.startsWith('White-')) return color.slice(6);
+    return color.endsWith('-Circle') ? 'Legacy Circle ' + color.slice(0, -7) : 'Legacy Square ' + color;
   }
 
   path(color: IconChoice): string {
     return 'terminex-' + color.toLowerCase() + '.png';
+  }
+
+  // The native preference remains authoritative. The first HTML paint runs before IPC.
+  private cacheStartupIcon(color: IconChoice): void {
+    try {
+      localStorage.setItem(ICON_KEY, color);
+    } catch {
+      // A disabled or full browser cache must not turn a successful native save into an error.
+    }
   }
 
   private async load(): Promise<void> {
@@ -44,8 +62,9 @@ export class AppIconService {
         const [active, saved] = await invoke<[IconChoice, IconChoice]>('icon_colors');
         this.active.set(active);
         this.selected.set(saved);
+        this.cacheStartupIcon(saved);
       } else {
-        const saved = localStorage.getItem(PREVIEW_KEY);
+        const saved = localStorage.getItem(ICON_KEY);
         const color = this.options.find((c) => c === saved) ?? DEFAULT_COLOR;
         this.active.set(color);
         this.selected.set(color);
@@ -66,8 +85,12 @@ export class AppIconService {
     this.busy.set(true);
     this.error.set('');
     try {
-      if (this.desktop) await invoke('set_icon_color', { color });
-      else localStorage.setItem(PREVIEW_KEY, color);
+      if (this.desktop) {
+        await invoke('set_icon_color', { color });
+        this.cacheStartupIcon(color);
+      } else {
+        localStorage.setItem(ICON_KEY, color);
+      }
       this.selected.set(color);
       return this.pending();
     } catch {

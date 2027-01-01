@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { AppIconService } from '../core/services/app-icon.service';
 import { afterRenderEffect, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -28,7 +29,7 @@ registerTranslations({
     'appearance.default': 'Default',
     'appearance.workspaceAccent': 'Use custom workspace accent colors',
     'appearance.title': 'Appearance',
-    'appearance.search': 'appearance interface font text size typography theme color palette icon logo red crimson lime circle square black night dark top bar buttons collapse',
+    'appearance.search': 'appearance interface font text size typography theme color palette icon logo red crimson lime blue transparent white silver legacy circle square black night dark top bar buttons collapse',
     'appearance.family': 'Interface font',
     'appearance.defaultFont': 'Termexo default',
     'appearance.systemFont': 'System font',
@@ -151,7 +152,7 @@ registerTranslations({
 
 @Component({
   selector: 'app-appearance-panel',
-  imports: [FormsModule, IconComponent, ModalFocusDirective, TranslatePipe],
+  imports: [FormsModule, IconComponent, ModalFocusDirective, NgTemplateOutlet, TranslatePipe],
   template: `
     <section aria-labelledby="appearance-title">
       <header>
@@ -210,12 +211,11 @@ registerTranslations({
       </fieldset>
 
       @if (appIcon.available) {
-        <fieldset class="theme-field" [disabled]="appIcon.busy()" data-testid="icon-colors">
+        <fieldset class="theme-field icon-picker" [disabled]="appIcon.busy()" data-testid="icon-colors">
           <legend>Icon color</legend>
-          @for (group of appIcon.groups; track group.shape) {
-            <div class="icon-shape">{{ group.shape }}</div>
+          <ng-template #iconGrid let-icons>
             <div class="icon-grid">
-              @for (icon of group.icons; track icon.id) {
+              @for (icon of icons; track icon.id) {
                 <label class="theme-card" [class.selected]="appIcon.selected() === icon.id">
                   <input type="radio" name="app-icon" [value]="icon.id"
                     [attr.aria-label]="appIcon.label(icon.id)"
@@ -228,7 +228,15 @@ registerTranslations({
                 </label>
               }
             </div>
-          }
+          </ng-template>
+          <ng-container *ngTemplateOutlet="iconGrid; context: { $implicit: appIcon.icons }" />
+          <details class="legacy-icons" [open]="appIcon.legacySelected()">
+            <summary>Legacy <span>Silver icons</span></summary>
+            @for (group of appIcon.legacyGroups; track group.shape) {
+              <div class="icon-shape">{{ group.shape }}</div>
+              <ng-container *ngTemplateOutlet="iconGrid; context: { $implicit: group.icons }" />
+            }
+          </details>
           <div class="icon-note">
             <span role="status">
               @if (appIcon.pending()) {

@@ -159,6 +159,9 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            #[cfg(windows)]
+            webview::prepare_startup(app);
+
             // Windows hands out a directory on the system drive, and the database is the
             // largest thing Termexo writes, so the data can be moved elsewhere. The pointer that
             // records where stays behind in the default directory — something has to be findable
@@ -236,6 +239,10 @@ pub fn run() {
             Ok(())
         })
         .on_page_load(|_webview, _payload| {
+            #[cfg(windows)]
+            if _payload.event() == tauri::webview::PageLoadEvent::Finished {
+                webview::reveal_startup(&_webview);
+            }
             #[cfg(desktop)]
             if _payload.event() == tauri::webview::PageLoadEvent::Started {
                 window_tray::reset_frontend_prompt(&_webview);

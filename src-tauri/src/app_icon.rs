@@ -4,9 +4,11 @@ use std::path::{Path, PathBuf};
 
 use tauri::{image::Image, Manager, State};
 
+const WHITE: &str = "Terminex-12-Icons.zip";
 const CIRCLES: &str = "Terminex-Circle-Icons.zip";
 const SQUARES: &str = "Terminex-Colors.zip";
 const PACKS: &[(&str, &[u8])] = &[
+    (WHITE, include_bytes!("../icons/Terminex-12-Icons.zip")),
     (
         CIRCLES,
         include_bytes!("../icons/Terminex-Circle-Icons.zip"),
@@ -27,7 +29,9 @@ struct Variant {
 
 impl Variant {
     fn pack_name(&self) -> &'static str {
-        if self.name.ends_with("-Circle") {
+        if self.name.starts_with("White-") {
+            WHITE
+        } else if self.name.ends_with("-Circle") {
             CIRCLES
         } else {
             SQUARES
@@ -45,8 +49,56 @@ macro_rules! variant {
     };
 }
 
-// The first entry is the default. Bare color names preserve existing square preferences.
+// The first entry is the default. Keep the original IDs for both legacy silver sets.
 static COLORS: &[Variant] = &[
+    variant!(
+        "White-Crimson",
+        "../apps/desktop-ui/public/terminex-white-crimson.png"
+    ),
+    variant!(
+        "White-Maroon",
+        "../apps/desktop-ui/public/terminex-white-maroon.png"
+    ),
+    variant!(
+        "White-Orange",
+        "../apps/desktop-ui/public/terminex-white-orange.png"
+    ),
+    variant!(
+        "White-Marigold",
+        "../apps/desktop-ui/public/terminex-white-marigold.png"
+    ),
+    variant!(
+        "White-Lime",
+        "../apps/desktop-ui/public/terminex-white-lime.png"
+    ),
+    variant!(
+        "White-Emerald",
+        "../apps/desktop-ui/public/terminex-white-emerald.png"
+    ),
+    variant!(
+        "White-Blue",
+        "../apps/desktop-ui/public/terminex-white-blue.png"
+    ),
+    variant!(
+        "White-Navy",
+        "../apps/desktop-ui/public/terminex-white-navy.png"
+    ),
+    variant!(
+        "White-Amethyst",
+        "../apps/desktop-ui/public/terminex-white-amethyst.png"
+    ),
+    variant!(
+        "White-Pink",
+        "../apps/desktop-ui/public/terminex-white-pink.png"
+    ),
+    variant!(
+        "White-Graphite",
+        "../apps/desktop-ui/public/terminex-white-graphite.png"
+    ),
+    variant!(
+        "White-Transparent",
+        "../apps/desktop-ui/public/terminex-white-transparent.png"
+    ),
     variant!(
         "Crimson-Circle",
         "../apps/desktop-ui/public/terminex-crimson-circle.png"
@@ -134,7 +186,7 @@ impl AppIcon {
     }
 }
 
-// Both original ZIPs travel inside the executable, including portable and npm installations.
+// All original ZIPs travel inside the executable, including portable and npm installations.
 fn write_asset(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if fs::read(path).is_ok_and(|old| old == bytes) {
         return Ok(());
@@ -240,15 +292,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_to_circle_crimson_and_applies_each_choice_only_on_restart() {
+    fn defaults_to_white_crimson_and_applies_each_choice_only_on_restart() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("icons");
         let running = AppIcon::load(path.clone());
-        assert_eq!(running.active.name, "Crimson-Circle");
-        assert_eq!(COLORS.len(), 12);
+        assert_eq!(running.active.name, "White-Crimson");
+        assert_eq!(COLORS.len(), 24);
+        assert_eq!(COLORS.iter().filter(|v| v.pack_name() == WHITE).count(), 12);
         for color in COLORS {
             running.save(color.name).unwrap();
-            assert_eq!(running.active.name, "Crimson-Circle");
+            assert_eq!(running.active.name, "White-Crimson");
             let next = AppIcon::load(path.clone());
             assert_eq!(next.active.name, color.name);
             assert_eq!((next.image().width(), next.image().height()), (128, 128));
@@ -264,6 +317,6 @@ mod tests {
         assert!(running.save("../bad").is_err());
         assert_eq!(AppIcon::load(path.clone()).active.name, "Graphite");
         fs::write(path.join(CHOICE), "unknown").unwrap();
-        assert_eq!(AppIcon::load(path).active.name, "Crimson-Circle");
+        assert_eq!(AppIcon::load(path).active.name, "White-Crimson");
     }
 }

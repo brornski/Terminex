@@ -5,6 +5,50 @@
 
 use serde::Serialize;
 
+/// Match the main window and the HTML boot screen before WebView2 paints its first page.
+pub const WORKBENCH_BACKGROUND: tauri::window::Color = tauri::window::Color(13, 21, 30, 255);
+
+// WebView2 briefly paints its own dark-gray page even with a custom background.
+// Keep the native window visible and reveal only its child once the first page loads.
+#[cfg(windows)]
+struct FirstPage(std::sync::Once);
+
+#[cfg(windows)]
+pub fn prepare_startup(app: &tauri::App) {
+    use tauri::Manager;
+
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let view: &tauri::Webview = window.as_ref();
+    if let Err(error) = view.hide() {
+        tracing::warn!(%error, "Could not hide the initial WebView2 page");
+        return;
+    }
+    app.manage(FirstPage(std::sync::Once::new()));
+    // A stalled resource or failed navigation must never leave the retry UI hidden.
+    let view = view.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+        reveal_startup(&view);
+    });
+}
+
+#[cfg(windows)]
+pub fn reveal_startup(view: &tauri::Webview) {
+    use tauri::Manager;
+
+    if view.label() == "main" {
+        if let Some(first) = view.try_state::<FirstPage>() {
+            first.0.call_once(|| {
+                if let Err(error) = view.show() {
+                    tracing::warn!(%error, "Could not reveal the initial workbench page");
+                }
+            });
+        }
+    }
+}
+
 /// Lowest Chromium major the interface renders correctly on.
 ///
 /// The stylesheets state colours through `color-mix()` and `oklch()`, which Chromium evaluates
@@ -120,6 +164,20 @@ pub fn warn_runtime_missing() {}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn main_and_secondary_windows_start_with_the_same_dark_surface() {
+        let config: tauri::utils::config::Config =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let color = config.app.windows[0].background_color.unwrap();
+        assert_eq!(color, WORKBENCH_BACKGROUND);
+        let html = include_str!("../../apps/desktop-ui/src/index.html");
+        let css = format!("#{:02x}{:02x}{:02x}", color.0, color.1, color.2);
+        assert!(html.contains(&format!("background: {css};")));
+        assert!(html.contains(&format!("var(--surface-inset, {css})")));
+        assert_eq!(color.3, 255);
+        assert!(color.0.max(color.1).max(color.2) < 48);
+    }
 
     #[test]
     fn reads_the_chromium_major_from_a_runtime_version() {

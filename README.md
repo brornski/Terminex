@@ -6,11 +6,15 @@ What this fork adds: pane names that say what the conversation is about, a color
 
 ### Change the Terminex icon
 
-**Circle Crimson** is the default for new profiles. Updates preserve your saved icon. To change it, open **Settings → Appearance → Icon color** and choose one of the 12 previews. A prompt confirms the saved icon and reminds you to restart. Select **Got it**, then fully exit and reopen Terminex when you are ready. Closing to the tray keeps the app running.
+**Crimson** with a white logo is the default for new profiles. Updates preserve saved icon choices. Open **Settings → Appearance → Icon color** to see the current 12 designs, including Maroon, Orange, Blue, Navy, Pink and Transparent. Expand **Legacy** to find all 12 silver circle and square icons.
 
-On Windows, the taskbar button, Alt+Tab icon and tray icon match the logo in the app. Terminex refreshes its pinned taskbar, Start menu and desktop shortcuts after restart. The executable keeps the Circle Crimson artwork.
+A prompt confirms your selection. Select **Got it**, then fully exit and reopen Terminex when you are ready. Closing to the tray keeps the app running. On Windows, the taskbar, Alt+Tab and tray match the app logo after restart. The executable keeps the default Crimson artwork.
 
-Use **Open icon folder** on that screen to find both original packs. Every desktop download includes [Terminex-Circle-Icons.zip](src-tauri/icons/Terminex-Circle-Icons.zip) and [Terminex-Colors.zip](src-tauri/icons/Terminex-Colors.zip). Each pack contains six Windows icons, six full-size PNGs and a preview.
+**Open icon folder** gives you the original packs. All three are also included in every Windows download.
+
+- [Current white logos](src-tauri/icons/Terminex-12-Icons.zip)
+- [Legacy silver circles](src-tauri/icons/Terminex-Circle-Icons.zip)
+- [Legacy silver squares](src-tauri/icons/Terminex-Colors.zip)
 
 ### Windows download
 

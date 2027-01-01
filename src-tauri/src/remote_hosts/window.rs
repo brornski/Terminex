@@ -74,6 +74,7 @@ where
             .as_ref()
             .is_none_or(|base| url.origin() == origin && url.path().starts_with(base))
     })
+    .background_color(crate::webview::WORKBENCH_BACKGROUND)
     .title(title)
     .inner_size(DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
     .min_inner_size(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)

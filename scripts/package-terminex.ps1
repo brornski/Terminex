@@ -13,6 +13,7 @@ $payload = [ordered]@{
     'conpty.dll' = 'src-tauri/vendor/conpty/conpty.dll'
     'OpenConsole.exe' = 'src-tauri/vendor/conpty/OpenConsole.exe'
     'icons/128x128.png' = 'src-tauri/icons/128x128.png'
+    'Terminex-12-Icons.zip' = 'src-tauri/icons/Terminex-12-Icons.zip'
     'Terminex-Circle-Icons.zip' = 'src-tauri/icons/Terminex-Circle-Icons.zip'
     'Terminex-Colors.zip' = 'src-tauri/icons/Terminex-Colors.zip'
     'LICENSE' = 'LICENSE'

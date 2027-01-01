@@ -5,8 +5,16 @@ import { readMailLink } from './app/remote/mail-link';
 
 const windowRole = new URLSearchParams(window.location.search).get('window');
 
+const startup = document.getElementById('terminex-start');
+
+function showStartupError(error: unknown): void {
+  console.error(error);
+  if (startup) startup.dataset['state'] = 'failed';
+}
+
 const mail = runtimeMode() === 'remote' ? readMailLink() : null;
 if (mail) {
+  startup?.remove();
   import('./app/remote/mail-terminal')
     .then(({ MailTerminalComponent, MAIL_LINK }) =>
       bootstrapApplication(MailTerminalComponent, {
@@ -24,5 +32,6 @@ if (mail) {
 } else {
   import('./app/app')
     .then(({ App }) => bootstrapApplication(App, appConfig))
-    .catch((err) => console.error(err));
+    .then(() => startup?.remove())
+    .catch(showStartupError);
 }

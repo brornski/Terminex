@@ -16,7 +16,7 @@ it('prompts for a restart only after a successful desktop icon change', async ()
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
   const invoke = vi.fn();
   vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
-  invoke.mockResolvedValueOnce(['Crimson-Circle', 'Crimson-Circle']);
+  invoke.mockResolvedValueOnce(['White-Crimson', 'White-Crimson']);
   const icons = TestBed.inject(AppIconService);
   vi.unstubAllGlobals();
   await vi.waitFor(() => expect(icons.busy()).toBe(false));
@@ -35,23 +35,31 @@ it('prompts for a restart only after a successful desktop icon change', async ()
 
   expect(prompt()).toBeNull();
   invoke.mockRejectedValueOnce(new Error('Write failed'));
-  await choose('Emerald');
+  await choose('White-Emerald');
   expect(prompt()).toBeNull();
-  expect(icons.selected()).toBe('Crimson-Circle');
+  expect(icons.selected()).toBe('White-Crimson');
 
   invoke.mockResolvedValueOnce(undefined);
-  await choose('Lime-Circle');
+  await choose('White-Blue');
   expect(prompt()?.textContent).toContain('Restart Terminex');
-  expect(prompt()?.textContent).toContain('Circle Lime');
+  expect(prompt()?.textContent).toContain('Blue');
   expect(prompt()?.textContent).toContain('Fully exit Terminex');
-  expect(prompt()?.querySelector('img')?.getAttribute('src')).toBe('terminex-lime-circle.png');
+  expect(prompt()?.querySelector('img')?.getAttribute('src')).toBe('terminex-white-blue.png');
   prompt()!.querySelector('button')!.click();
   fixture.detectChanges();
   expect(prompt()).toBeNull();
   expect(icons.pending()).toBe(true);
 
   invoke.mockResolvedValueOnce(undefined);
-  await choose('Crimson-Circle');
+  await choose('White-Crimson');
   expect(prompt()).toBeNull();
   expect(icons.pending()).toBe(false);
+  const legacy = root.querySelector('details.legacy-icons')!;
+  expect(legacy.hasAttribute('open')).toBe(false);
+  expect(legacy.querySelectorAll('input[type=radio]')).toHaveLength(12);
+  legacy.querySelector('summary')!.click();
+  invoke.mockResolvedValueOnce(undefined);
+  await choose('Crimson-Circle');
+  expect(prompt()?.textContent).toContain('Legacy Circle Crimson');
+  expect(prompt()?.querySelector('img')?.getAttribute('src')).toBe('terminex-crimson-circle.png');
 });

@@ -19,8 +19,67 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="Terminex" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#0b120f" />
-    <link rel="icon" type="image/png" href="terminex-crimson-circle.png" />
+    <meta name="theme-color" content="#0d151e" />
+    <!-- Paint before Angular, stylesheet chunks or fonts are available. -->
+    <style>
+      html:not(.floating-widget-window) { background-color: var(--surface-inset, #0d151e); }
+      #terminex-start {
+        position: fixed;
+        inset: 0;
+        z-index: 2147483647;
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 16px;
+        background: #0d151e;
+        color: #edf3fa;
+        text-align: center;
+        font: 14px/1.5 system-ui, sans-serif;
+      }
+      #terminex-start img { display: block; border-radius: 14px; }
+      #terminex-start strong { font: 600 28px/1.1 system-ui, sans-serif; letter-spacing: -0.035em; }
+      #terminex-start .track {
+        width: 120px;
+        height: 3px;
+        overflow: hidden;
+        border-radius: 4px;
+        margin-top: 6px;
+        background: #2b3948;
+      }
+      #terminex-start .track::before {
+        content: "";
+        display: block;
+        height: 100%;
+        width: 42%;
+        margin: auto;
+        border-radius: inherit;
+        background: #b6c9dc;
+        animation: terminex-starting 1.35s ease-in-out infinite;
+      }
+      @keyframes terminex-starting {
+        0% { transform: translateX(-180%); }
+        100% { transform: translateX(180%); }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #terminex-start .track::before { animation: none; }
+      }
+      #terminex-start p { margin: 0 20px; color: #b6c9dc; }
+      #terminex-start button {
+        font: inherit;
+        color: inherit;
+        padding: 7px 18px;
+        border: 1px solid #506479;
+        border-radius: 7px;
+        background: #21303e;
+        cursor: pointer;
+      }
+      #terminex-start button:hover { background: #304457; }
+      #terminex-start:not([data-state]) button,
+      #terminex-start:not([data-state="slow"]) .slow,
+      #terminex-start:not([data-state="failed"]) .failed,
+      #terminex-start[data-state="failed"] .track { display: none; }
+    </style>
+    <link rel="icon" type="image/png" href="terminex-white-crimson.png" />
     <link rel="alternate icon" type="image/x-icon" href="favicon.ico" />
     <script>
       if (new URLSearchParams(window.location.search).get('window') === 'floating-widget') {
@@ -29,6 +88,37 @@
     </script>
   </head>
   <body>
+    <div id="terminex-start" role="status" aria-live="polite">
+      <img width="72" height="72" alt="" />
+      <strong>Terminex</strong>
+      <div class="track" role="progressbar" aria-label="Opening Terminex"></div>
+      <p class="slow">Terminex is taking longer than usual to open.</p>
+      <p class="failed">Terminex couldn’t load the workspace.</p>
+      <button type="button">Try again</button>
+    </div>
+    <script>
+      (() => {
+        const start = document.getElementById('terminex-start');
+        if (document.documentElement.classList.contains('floating-widget-window')) {
+          start.remove();
+          return;
+        }
+        // Only use a local icon filename. Desktop settings cache the next launch choice here.
+        let icon = 'White-Crimson';
+        try {
+          const saved = localStorage.getItem('terminex.iconColor');
+          const current = /^White-(Maroon|Crimson|Orange|Marigold|Lime|Emerald|Blue|Navy|Amethyst|Pink|Graphite|Transparent)$/;
+          const legacy = /^(Lime|Emerald|Marigold|Crimson|Amethyst|Graphite)(-Circle)?$/;
+          if (current.test(saved) || legacy.test(saved)) icon = saved;
+        } catch { /* Storage may be disabled. */ }
+        start.querySelector('img').src = 'terminex-' + icon.toLowerCase() + '.png';
+        start.querySelector('button').onclick = () => location.reload();
+        // Also offer recovery if the initial script itself never loads.
+        setTimeout(() => {
+          if (start.isConnected && !start.dataset.state) start.dataset.state = 'slow';
+        }, 15000);
+      })();
+    </script>
     <app-root></app-root>
   </body>
 </html>

@@ -17,6 +17,7 @@ $shell = New-Object -ComObject WScript.Shell
 $folders = @(
     [Environment]::GetFolderPath('DesktopDirectory')
     [Environment]::GetFolderPath('Programs')
+    [Environment]::GetFolderPath('Startup')
     (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar')
 )
 $changed = $false
