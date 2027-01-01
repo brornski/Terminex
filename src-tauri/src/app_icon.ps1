@@ -19,13 +19,16 @@ $folders = @(
     [Environment]::GetFolderPath('Programs')
     (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar')
 )
+$changed = $false
 foreach ($folder in $folders) {
     if (!$folder -or !(Test-Path -LiteralPath $folder)) { continue }
-    foreach ($file in Get-ChildItem -LiteralPath $folder -Filter 'Term*.lnk' -File) {
+    foreach ($file in Get-ChildItem -LiteralPath $folder -Filter '*.lnk' -File) {
         $link = $shell.CreateShortcut($file.FullName)
         if ($link.TargetPath -eq $env:TERMINEX_ICON_TARGET -and $link.IconLocation -ne ($icon + ',0')) {
             $link.IconLocation = $icon + ',0'
             $link.Save()
+            $changed = $true
         }
     }
 }
+if ($changed) { Write-Output "changed" }

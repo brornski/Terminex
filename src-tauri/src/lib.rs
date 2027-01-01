@@ -240,7 +240,7 @@ pub fn run() {
             if _payload.event() == tauri::webview::PageLoadEvent::Started {
                 window_tray::reset_frontend_prompt(&_webview);
                 if let Some(icon) = _webview.try_state::<app_icon::AppIcon>() {
-                    let _ = _webview.window().set_icon(icon.image());
+                    icon.apply_to_window(&_webview.window());
                 }
             }
         })

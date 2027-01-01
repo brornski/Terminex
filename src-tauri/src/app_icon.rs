@@ -8,6 +8,10 @@ const PACK: &[u8] = include_bytes!("../icons/Terminex-Colors.zip");
 const PACK_NAME: &str = "Terminex-Colors.zip";
 const CHOICE: &str = "icon-color.txt";
 
+// Windows requires DWORD alignment when decoding a PNG as an icon resource.
+#[repr(align(4))]
+struct AlignedPng<const N: usize>([u8; N]);
+
 struct Variant {
     name: &'static str,
     icon: Image<'static>,
@@ -18,32 +22,50 @@ static COLORS: &[Variant] = &[
     Variant {
         name: "Lime",
         icon: tauri::include_image!("../apps/desktop-ui/public/terminex-lime.png"),
-        png: include_bytes!("../../apps/desktop-ui/public/terminex-lime.png"),
+        png: &AlignedPng(*include_bytes!(
+            "../../apps/desktop-ui/public/terminex-lime.png"
+        ))
+        .0,
     },
     Variant {
         name: "Emerald",
         icon: tauri::include_image!("../apps/desktop-ui/public/terminex-emerald.png"),
-        png: include_bytes!("../../apps/desktop-ui/public/terminex-emerald.png"),
+        png: &AlignedPng(*include_bytes!(
+            "../../apps/desktop-ui/public/terminex-emerald.png"
+        ))
+        .0,
     },
     Variant {
         name: "Marigold",
         icon: tauri::include_image!("../apps/desktop-ui/public/terminex-marigold.png"),
-        png: include_bytes!("../../apps/desktop-ui/public/terminex-marigold.png"),
+        png: &AlignedPng(*include_bytes!(
+            "../../apps/desktop-ui/public/terminex-marigold.png"
+        ))
+        .0,
     },
     Variant {
         name: "Crimson",
         icon: tauri::include_image!("../apps/desktop-ui/public/terminex-crimson.png"),
-        png: include_bytes!("../../apps/desktop-ui/public/terminex-crimson.png"),
+        png: &AlignedPng(*include_bytes!(
+            "../../apps/desktop-ui/public/terminex-crimson.png"
+        ))
+        .0,
     },
     Variant {
         name: "Amethyst",
         icon: tauri::include_image!("../apps/desktop-ui/public/terminex-amethyst.png"),
-        png: include_bytes!("../../apps/desktop-ui/public/terminex-amethyst.png"),
+        png: &AlignedPng(*include_bytes!(
+            "../../apps/desktop-ui/public/terminex-amethyst.png"
+        ))
+        .0,
     },
     Variant {
         name: "Graphite",
         icon: tauri::include_image!("../apps/desktop-ui/public/terminex-graphite.png"),
-        png: include_bytes!("../../apps/desktop-ui/public/terminex-graphite.png"),
+        png: &AlignedPng(*include_bytes!(
+            "../../apps/desktop-ui/public/terminex-graphite.png"
+        ))
+        .0,
     },
 ];
 
@@ -54,6 +76,8 @@ fn find(name: &str) -> Option<&'static Variant> {
 pub(crate) struct AppIcon {
     directory: PathBuf,
     active: &'static Variant,
+    #[cfg(windows)]
+    taskbar: std::sync::OnceLock<Option<taskbar::Icon>>,
 }
 
 impl AppIcon {
@@ -61,6 +85,8 @@ impl AppIcon {
         let saved = fs::read_to_string(directory.join(CHOICE)).unwrap_or_default();
         Self {
             directory,
+            #[cfg(windows)]
+            taskbar: std::sync::OnceLock::new(),
             active: find(saved.trim()).unwrap_or(&COLORS[0]),
         }
     }
@@ -69,6 +95,19 @@ impl AppIcon {
         let choice = find(color).ok_or("Unknown icon color.")?;
         write_asset(&self.directory.join(CHOICE), choice.name.as_bytes())
             .map_err(|e| format!("Could not save the icon color: {e}"))
+    }
+
+    pub(crate) fn apply_to_window(&self, window: &tauri::Window) {
+        if let Err(error) = window.set_icon(self.image()) {
+            tracing::warn!(%error, "Could not set the Terminex window icon");
+        }
+        // Tauri sets ICON_SMALL. Windows also needs ICON_BIG for the taskbar and Alt+Tab.
+        #[cfg(windows)]
+        if let Ok(hwnd) = window.hwnd() {
+            if let Some(icon) = self.taskbar.get_or_init(|| taskbar::Icon::new(self.active)) {
+                icon.apply(hwnd);
+            }
+        }
     }
 
     pub(crate) fn image(&self) -> Image<'static> {
@@ -94,10 +133,10 @@ pub(crate) fn initialize(app: &tauri::AppHandle, data: &Path) -> Option<PathBuf>
     let state = AppIcon::load(directory.clone());
     let color = state.active;
     let png = directory.join(format!("Terminex-{}.png", color.name));
-    app.manage(state);
     for window in app.webview_windows().values() {
-        let _ = window.set_icon(color.icon.clone());
+        state.apply_to_window(&window.as_ref().window());
     }
+    app.manage(state);
     if let Err(error) = write_asset(&directory.join(PACK_NAME), PACK) {
         tracing::warn!(%error, "Could not install the icon pack");
     } else {
@@ -106,6 +145,9 @@ pub(crate) fn initialize(app: &tauri::AppHandle, data: &Path) -> Option<PathBuf>
     }
     write_asset(&png, color.png).ok().map(|_| png)
 }
+
+#[cfg(windows)]
+mod taskbar;
 
 #[cfg(windows)]
 fn update_shortcuts(directory: PathBuf, color: &'static str) {
@@ -126,12 +168,25 @@ fn update_shortcuts(directory: PathBuf, color: &'static str) {
                 "-Command",
                 include_str!("app_icon.ps1"),
             ])
-            .env("TERMINEX_ICON_DIR", directory)
+            .env("TERMINEX_ICON_DIR", &directory)
             .env("TERMINEX_ICON_COLOR", color)
             .env("TERMINEX_ICON_TARGET", exe)
-            .status();
-        if !result.is_ok_and(|status| status.success()) {
-            tracing::warn!("Could not refresh Windows shortcut icons");
+            .output();
+        let output = match result {
+            Ok(output) if output.status.success() => output,
+            _ => {
+                tracing::warn!("Could not refresh Windows shortcut icons");
+                return;
+            }
+        };
+        // The previous build wrote the right .lnk but Explorer kept displaying old art.
+        // Refresh once on upgrade, on a color change or when repairing a shortcut.
+        let last = directory.join("taskbar-color.txt");
+        if !output.stdout.is_empty() || fs::read_to_string(&last).as_deref().ok() != Some(color) {
+            taskbar::refresh_shell();
+            if let Err(error) = write_asset(&last, color.as_bytes()) {
+                tracing::warn!(%error, "Could not remember the taskbar icon");
+            }
         }
     });
 }
