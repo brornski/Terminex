@@ -2,6 +2,8 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = Split-Path -Parent $PSScriptRoot
+& node (Join-Path $PSScriptRoot 'check-terminex-icon.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'Terminex icon check failed.' }
 $out = Join-Path $root 'artifacts'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $destination = Join-Path $out 'Terminex-Windows-x64.zip'
