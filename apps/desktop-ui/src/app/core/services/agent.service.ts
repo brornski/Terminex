@@ -208,22 +208,20 @@ export class AgentService {
       return;
     }
 
+    // Restores rebuild their launch commands from the saved profiles, sessions and events.
+    // A slow --version process for an unrelated CLI must not hold every terminal in the queue.
+    // Launch buttons can still await their own probe through pendingDetections.
+    const probes = this.refreshInstallations();
     await Promise.all([
-      this.detectClaude(),
-      this.detectCodex(),
-      this.detectOpenCode(),
-      this.detectGrok(),
-      this.detectPi(),
-      this.detectAntigravity(),
-      this.detectKimi(),
-      this.detectAmp(),
       this.loadProfiles(),
       this.loadSessions(),
+      options.secondary || !isTauriRuntime() ? probes : undefined,
     ]);
     // Secondary tool windows can launch agents, but only the main workbench
     // owns account refreshes and the event stream that updates shared tasks.
     if (options.secondary) return;
-    void this.refreshAccountStatuses();
+    // Keep the account CLI checks behind detection without making restores wait for either.
+    void probes.then(() => this.refreshAccountStatuses());
     await this.watchEvents();
     await this.syncEvents();
     await this.loadEvents();
@@ -1101,13 +1099,15 @@ export class AgentService {
    * this broadcast, which makes the desktop window and a remote browser agree on terminal state.
    */
   private async watchEvents(): Promise<void> {
-    await listen<AgentEvent[]>('agent-events', (event) => this.applyEvents(event.payload));
-    await listen<string>('agent-installed', async ({ payload }) => {
-      if (payload !== 'codex' && payload !== 'claude') return;
-      // A probe that began before the package was replaced may still report the old version.
-      await this.pendingDetections.get(payload)?.catch(() => undefined);
-      await this.detectAgent(payload).catch(() => undefined);
-    });
+    await Promise.all([
+      listen<AgentEvent[]>('agent-events', (event) => this.applyEvents(event.payload)),
+      listen<string>('agent-installed', async ({ payload }) => {
+        if (payload !== 'codex' && payload !== 'claude') return;
+        // A probe that began before the package was replaced may still report the old version.
+        await this.pendingDetections.get(payload)?.catch(() => undefined);
+        await this.detectAgent(payload).catch(() => undefined);
+      }),
+    ]);
   }
 
   private applyEvents(events: AgentEvent[]): void {

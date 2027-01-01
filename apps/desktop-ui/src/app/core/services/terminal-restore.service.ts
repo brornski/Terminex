@@ -8,6 +8,9 @@ const MAX_STARTS = 2;
 const WAITING_META = { tone: 'neutral', labelKey: 'restore.waiting', pulse: false } as const;
 // Creating a PTY only starts the shell. Leave time for its CLI and tools to start as well.
 export const RESTORE_INTERVAL_MS = 2_000;
+// Once the previous pane has replayed, the next visible pane can start sooner.
+// Hidden tabs and a slow launch still get the full interval.
+export const VISIBLE_RESTORE_INTERVAL_MS = 300;
 
 type RestoreItem = {
   revision: number;
@@ -39,7 +42,7 @@ export class TerminalRestoreService {
   private activeId: string | null = null;
   private visible = new Set<string>();
   private candidates: TerminalSession[] = [];
-  private nextAutomaticStart = 0;
+  private lastStart = -Infinity;
   private timer?: number;
 
   constructor() {
@@ -141,12 +144,14 @@ export class TerminalRestoreService {
 
     // The selected tab jumps the timer. Other visible panes precede hidden tabs, even when
     // a large grid is restored. Never catch up missed intervals in a burst after suspension.
-    const delay = this.nextAutomaticStart - performance.now();
+    const interval = this.visible.has(next.id) && this.starting.size === 0
+      ? VISIBLE_RESTORE_INTERVAL_MS : RESTORE_INTERVAL_MS;
+    const delay = this.lastStart + interval - performance.now();
     if (!selected && delay > 0) {
       this.timer = window.setTimeout(() => this.pump(), Math.ceil(delay));
       return;
     }
-    this.nextAutomaticStart = performance.now() + RESTORE_INTERVAL_MS;
+    this.lastStart = performance.now();
     const item: RestoreItem = { revision: next.runtimeRevision ?? 0, state: 'preparing' };
     this.starting.set(next.id, item);
     this.pending.set(new Map(this.pending()).set(next.id, item));

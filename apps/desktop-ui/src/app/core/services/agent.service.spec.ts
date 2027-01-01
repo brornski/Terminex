@@ -100,6 +100,33 @@ describe('AgentService CLI detection', () => {
     await expect(service.prepareLaunch({ terminalId: 'tab' })).resolves.toMatchObject({ command: 'claude' });
   });
 
+  it('makes desktop restore data available while a CLI probe is still pending', async () => {
+    Object.defineProperty(window, '__TAURI_INTERNALS__', {
+      value: { invoke, transformCallback: () => 1 }, configurable: true,
+    });
+    vi.spyOn(window, 'setInterval').mockReturnValue(1);
+    let finish!: (result: AgentInstallation) => void;
+    const slow = new Promise<AgentInstallation>(resolve => { finish = resolve; });
+    invoke.mockImplementation(async command => {
+      if (command === 'detect_codex') return slow;
+      if (command.startsWith('detect_')) return installed(command.slice(7) as ManagedAgentType);
+      return [];
+    });
+
+    await service.initialize();
+    const commands = invoke.mock.calls.map(([command]) => command);
+    for (const command of ['list_model_profiles', 'list_agent_sessions', 'sync_agent_events', 'list_agent_events']) {
+      expect(commands).toContain(command);
+    }
+    expect(service.detectionStates().codex?.status).toBe('checking');
+    expect(service.installation()?.healthy).toBe(true);
+    const pending = service.detectCodex();
+    expect(invoke.mock.calls.filter(([command]) => command === 'detect_codex')).toHaveLength(1);
+    finish(installed('codex'));
+    await pending;
+    expect(service.codexInstallation()?.healthy).toBe(true);
+  });
+
   it('loads tool data without duplicating the primary event loop in secondary windows', async () => {
     invoke.mockImplementation(async (command) => command.startsWith('detect_')
       ? installed(command.replace('detect_', '') as ManagedAgentType)

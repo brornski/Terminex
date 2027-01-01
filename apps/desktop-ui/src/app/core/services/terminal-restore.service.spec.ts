@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { TerminalSession, Workspace } from '../models/workspace.models';
-import { RESTORE_INTERVAL_MS, TerminalRestoreService } from './terminal-restore.service';
+import { RESTORE_INTERVAL_MS, TerminalRestoreService, VISIBLE_RESTORE_INTERVAL_MS } from './terminal-restore.service';
 
 function workspace(id: string, count: number): Workspace {
   return {
@@ -56,6 +56,27 @@ describe('desktop terminal restoration', () => {
     }
     expect(new Set(admissions())).toEqual(new Set(first.terminals.map(t => t.id)));
     expect(restore.state(second.terminals[0])).toBe('waiting');
+  });
+
+  it('accelerates visible panes after replay and keeps hidden tabs spaced out', async () => {
+    restore.update(workspaces, first, ['a0', 'a1', 'a2'], 'a0');
+    await vi.advanceTimersByTimeAsync(1);
+    restore.settled('a0', 3);
+    await vi.advanceTimersByTimeAsync(VISIBLE_RESTORE_INTERVAL_MS - 2);
+    expect(admissions()).toEqual(['a0']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(admissions()).toEqual(['a0', 'a1']);
+    // A slow replay retains its slot and does not trigger a burst when the timer fires.
+    await vi.advanceTimersByTimeAsync(VISIBLE_RESTORE_INTERVAL_MS + 10);
+    expect(admissions()).toHaveLength(2);
+    restore.settled('a1', 3);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(admissions()).toEqual(['a0', 'a1', 'a2']);
+    restore.settled('a2', 3);
+    await vi.advanceTimersByTimeAsync(RESTORE_INTERVAL_MS - 1);
+    expect(admissions()).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(admissions()).toEqual(['a0', 'a1', 'a2', 'a3']);
   });
 
   it('reserves at most two slots through the first PTY replay and promotes a tab selected mid-flight', async () => {

@@ -20,3 +20,13 @@ for (let i = 0; i < count; i++) {
   }
 }
 console.log(`Verified all ${count} Windows icon sizes.`);
+
+// Referencing the archive table from two Rust modules must not duplicate 13 MB of assets.
+for (const file of ['Terminex-12-Icons.zip', 'Terminex-Circle-Icons.zip', 'Terminex-Colors.zip']) {
+  const archive = readFileSync(new URL('../src-tauri/icons/' + file, import.meta.url));
+  const first = exe.indexOf(archive);
+  if (first < 0 || first !== exe.lastIndexOf(archive)) {
+    throw new Error('Expected one embedded copy of ' + file);
+  }
+}
+console.log('Verified one embedded copy of each icon pack.');

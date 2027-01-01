@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "npm --prefix apps/desktop-ui start -- --host 127.0.0.1 --port 4200",
     "devUrl": "http://127.0.0.1:4200",
-    "beforeBuildCommand": "npm --prefix apps/desktop-ui run build",
+    "beforeBuildCommand": "npm --prefix apps/desktop-ui run build:desktop",
     "frontendDist": "../apps/desktop-ui/dist/desktop-ui/browser"
   },
   "app": {

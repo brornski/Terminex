@@ -7,7 +7,8 @@ use tauri::{image::Image, Manager, State};
 const WHITE: &str = "Terminex-12-Icons.zip";
 const CIRCLES: &str = "Terminex-Circle-Icons.zip";
 const SQUARES: &str = "Terminex-Colors.zip";
-const PACKS: &[(&str, &[u8])] = &[
+// Keep one copy of the archives even when multiple codegen units reference the table.
+static PACKS: &[(&str, &[u8])] = &[
     (WHITE, include_bytes!("../icons/Terminex-12-Icons.zip")),
     (
         CIRCLES,
@@ -208,64 +209,91 @@ pub(crate) fn initialize(app: &tauri::AppHandle, data: &Path) -> Option<PathBuf>
         state.apply_to_window(&window.as_ref().window());
     }
     app.manage(state);
+    // Toast registration needs only the selected PNG. Check the three original archives
+    // off the window thread, preserving the same repair behavior for existing installs.
+    std::thread::spawn(move || install_packs(&directory, color));
+    write_asset(&png, color.png).ok().map(|_| png)
+}
+
+fn install_packs(directory: &Path, color: &Variant) {
+    #[cfg(windows)]
+    if let Some(stamp) = taskbar::shortcut_stamp(directory, color.name) {
+        if fs::read_to_string(directory.join("shortcut-check.txt"))
+            .as_deref()
+            .ok()
+            == Some(&stamp)
+            && fs::read_to_string(directory.join("taskbar-color.txt"))
+                .as_deref()
+                .ok()
+                == Some(color.name)
+        {
+            return;
+        }
+    }
+    #[cfg(windows)]
+    let mut active_pack_ready = false;
     for &(name, bytes) in PACKS {
         if let Err(error) = write_asset(&directory.join(name), bytes) {
             tracing::warn!(%error, name, "Could not install icon pack");
         } else {
             #[cfg(windows)]
             if name == color.pack_name() {
-                update_shortcuts(directory.clone(), color);
+                active_pack_ready = true;
             }
         }
     }
-    write_asset(&png, color.png).ok().map(|_| png)
+    #[cfg(windows)]
+    if active_pack_ready {
+        update_shortcuts(directory, color);
+    }
 }
 
 #[cfg(windows)]
 mod taskbar;
 
 #[cfg(windows)]
-fn update_shortcuts(directory: PathBuf, variant: &'static Variant) {
+fn update_shortcuts(directory: &Path, variant: &Variant) {
     let color = variant.name;
     // Only existing shortcuts pointing at this executable qualify. Never restart Explorer.
-    std::thread::spawn(move || {
-        let (Ok(exe), Some(root)) = (std::env::current_exe(), std::env::var_os("SystemRoot"))
-        else {
+    let (Ok(exe), Some(root)) = (std::env::current_exe(), std::env::var_os("SystemRoot")) else {
+        return;
+    };
+    let mut command = std::process::Command::new(
+        PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"),
+    );
+    crate::process::hide_window(&mut command);
+    let result = command
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            include_str!("app_icon.ps1"),
+        ])
+        .env("TERMINEX_ICON_DIR", directory)
+        .env("TERMINEX_ICON_COLOR", color)
+        .env("TERMINEX_ICON_PACK", variant.pack_name())
+        .env("TERMINEX_ICON_TARGET", exe)
+        .output();
+    let output = match result {
+        Ok(output) if output.status.success() => output,
+        _ => {
+            tracing::warn!("Could not refresh Windows shortcut icons");
             return;
-        };
-        let mut command = std::process::Command::new(
-            PathBuf::from(root).join(r"System32\WindowsPowerShell\v1.0\powershell.exe"),
-        );
-        crate::process::hide_window(&mut command);
-        let result = command
-            .args([
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                include_str!("app_icon.ps1"),
-            ])
-            .env("TERMINEX_ICON_DIR", &directory)
-            .env("TERMINEX_ICON_COLOR", color)
-            .env("TERMINEX_ICON_PACK", variant.pack_name())
-            .env("TERMINEX_ICON_TARGET", exe)
-            .output();
-        let output = match result {
-            Ok(output) if output.status.success() => output,
-            _ => {
-                tracing::warn!("Could not refresh Windows shortcut icons");
-                return;
-            }
-        };
-        // The previous build wrote the right .lnk but Explorer kept displaying old art.
-        // Refresh once on upgrade, on a color change or when repairing a shortcut.
-        let last = directory.join("taskbar-color.txt");
-        if !output.stdout.is_empty() || fs::read_to_string(&last).as_deref().ok() != Some(color) {
-            taskbar::refresh_shell();
-            if let Err(error) = write_asset(&last, color.as_bytes()) {
-                tracing::warn!(%error, "Could not remember the taskbar icon");
-            }
         }
-    });
+    };
+    // The previous build wrote the right .lnk but Explorer kept displaying old art.
+    // Refresh once on upgrade, on a color change or when repairing a shortcut.
+    let last = directory.join("taskbar-color.txt");
+    if !output.stdout.is_empty() || fs::read_to_string(&last).as_deref().ok() != Some(color) {
+        taskbar::refresh_shell();
+        if let Err(error) = write_asset(&last, color.as_bytes()) {
+            tracing::warn!(%error, "Could not remember the taskbar icon");
+        }
+    }
+    // The script may have changed a pin. Record the state only after a successful check.
+    if let Some(stamp) = taskbar::shortcut_stamp(directory, color) {
+        let _ = write_asset(&directory.join("shortcut-check.txt"), stamp.as_bytes());
+    }
 }
 
 #[tauri::command]

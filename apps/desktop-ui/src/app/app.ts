@@ -7819,7 +7819,7 @@ export class App {
     // On a fresh browser there is no credential yet. A rejected first call
     // would leave the workspace empty even after the user enters a valid token.
     if (this.remoteMode) await this.remoteConnection.whenReady();
-    await this.approvalSettings.initialSync;
+    if (this.paneWindow || runtimeMode() !== 'desktop') await this.approvalSettings.initialSync;
     if (this.paneWindow) {
       const target = await this.paneWindow.target;
       if (!target || this.remoteConnection.readOnly()) {
@@ -7835,7 +7835,9 @@ export class App {
 
   private async startWorkbench(): Promise<void> {
     try {
-      await Promise.all([this.state.initialize(), this.labels.initialize()]);
+      // Read local data while permission defaults sync. Do not admit a terminal until all
+      // three have settled. Remote clients and detached panes still sync before attaching.
+      await Promise.all([this.approvalSettings.initialSync, this.state.initialize(), this.labels.initialize()]);
     } catch (error) {
       if (!this.workCenterEnabled) throw error;
       this.sourceError.set('workspaces');
@@ -7853,9 +7855,12 @@ export class App {
       );
       this.restore.begin(restored, terminal => this.prepareRestoredTerminal(terminal));
     }
-    await this.loadTaskBoards();
-    this.workspacesLoaded.set(true);
+    // The task boards and launch metadata both need the workspace list. Neither reads
+    // the other's results until restore admission below.
+    const boards = this.loadTaskBoards().then(() => this.workspacesLoaded.set(true));
+    if (runtimeMode() !== 'desktop') await boards;
     await Promise.all([
+      boards,
       this.agents.initialize(),
       this.promptAssets.initialize(),
       this.handoffs.initialize(),

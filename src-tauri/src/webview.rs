@@ -74,9 +74,18 @@ pub struct WebviewStatus {
     pub download_url: &'static str,
 }
 
+/// The running WebView cannot change engines until this process restarts. Reuse the
+/// preflight result so the status request never repeats discovery on the window thread.
+pub fn runtime_version() -> Option<&'static str> {
+    static VERSION: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    VERSION
+        .get_or_init(|| tauri::webview_version().ok())
+        .as_deref()
+}
+
 /// Reports the runtime this process is rendering on.
 pub fn status() -> WebviewStatus {
-    let version = tauri::webview_version().ok();
+    let version = runtime_version().map(str::to_owned);
     let major = if cfg!(windows) {
         version.as_deref().and_then(chromium_major)
     } else {

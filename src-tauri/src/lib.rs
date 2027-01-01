@@ -131,7 +131,7 @@ pub fn run() {
     // Nothing below can report this: without a runtime Tauri cannot build the webview, and the
     // process dies behind a panic message no user sees. An install from npm never ran an
     // installer that could deploy WebView2, so this is the only notice such a user ever gets.
-    if tauri::webview_version().is_err() {
+    if webview::runtime_version().is_none() {
         webview::warn_runtime_missing();
         return;
     }

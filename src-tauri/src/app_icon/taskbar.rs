@@ -54,6 +54,82 @@ pub(super) fn refresh_shell() {
     unsafe { SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_FLUSH, None, None) }
 }
 
+/// Avoid a separate PowerShell process on every launch. Only the digest of file metadata
+/// is saved. If anything is unavailable, fall back to a full check of the shortcuts.
+pub(super) fn shortcut_stamp(directory: &std::path::Path, color: &str) -> Option<String> {
+    use std::os::windows::ffi::OsStringExt;
+    use windows::Win32::UI::Shell::{
+        SHGetFolderPathW, CSIDL_DESKTOPDIRECTORY, CSIDL_PROGRAMS, CSIDL_STARTUP, SHGFP_TYPE_CURRENT,
+    };
+
+    let mut folders = Vec::new();
+    for id in [CSIDL_DESKTOPDIRECTORY, CSIDL_PROGRAMS, CSIDL_STARTUP] {
+        let mut path = [0u16; 260];
+        // SAFETY: SHGetFolderPathW expects a writable MAX_PATH buffer for the current user.
+        unsafe {
+            SHGetFolderPathW(
+                None,
+                id as i32,
+                None,
+                SHGFP_TYPE_CURRENT.0 as u32,
+                &mut path,
+            )
+        }
+        .ok()?;
+        let end = path.iter().position(|c| *c == 0)?;
+        folders.push(std::path::PathBuf::from(std::ffi::OsString::from_wide(
+            &path[..end],
+        )));
+    }
+    folders.push(
+        std::path::PathBuf::from(std::env::var_os("APPDATA")?)
+            .join(r"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"),
+    );
+    stamp_for(&std::env::current_exe().ok()?, directory, color, &folders)
+}
+
+fn stamp_for(
+    exe: &std::path::Path,
+    directory: &std::path::Path,
+    color: &str,
+    folders: &[std::path::PathBuf],
+) -> Option<String> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+
+    let mut files = vec![
+        exe.to_owned(),
+        directory.join(format!("Terminex-{color}.ico")),
+    ];
+    for &(name, _) in super::PACKS {
+        files.push(directory.join(name));
+    }
+    for folder in folders {
+        let entries = match std::fs::read_dir(folder) {
+            Ok(entries) => entries,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(_) => return None,
+        };
+        for entry in entries {
+            let path = entry.ok()?.path();
+            if path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("lnk"))
+            {
+                files.push(path);
+            }
+        }
+    }
+    files.sort_unstable();
+    let mut stamp = DefaultHasher::new();
+    for file in files {
+        let info = file.metadata().ok()?;
+        file.hash(&mut stamp);
+        info.len().hash(&mut stamp);
+        info.modified().ok()?.hash(&mut stamp);
+    }
+    Some(format!("{:016x}", stamp.finish()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -61,6 +137,39 @@ mod tests {
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, WM_GETICON, WS_POPUP,
     };
+
+    #[test]
+    fn shortcut_cache_tracks_icon_packs_and_new_or_changed_pins() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path();
+        let exe = dir.join("termexo.exe");
+        let pin = dir.join("Termexo.lnk");
+        let color = "White-Crimson";
+        let stamp = || stamp_for(&exe, dir, color, &[dir.to_owned()]);
+        assert_eq!(stamp(), None);
+        std::fs::write(&exe, "app").unwrap();
+        for &(name, _) in super::super::PACKS {
+            std::fs::write(dir.join(name), "pack").unwrap();
+        }
+        for variant in [color, "White-Blue"] {
+            std::fs::write(dir.join(format!("Terminex-{variant}.ico")), "ico").unwrap();
+        }
+        let initial = stamp().unwrap();
+        assert_eq!(stamp().unwrap(), initial);
+        assert_ne!(
+            stamp_for(&exe, dir, "White-Blue", &[dir.to_owned()]).unwrap(),
+            initial
+        );
+        std::fs::write(&pin, "first").unwrap();
+        let pinned = stamp().unwrap();
+        assert_ne!(pinned, initial);
+        std::fs::write(&pin, "changed").unwrap();
+        assert_ne!(stamp().unwrap(), pinned);
+        std::fs::remove_file(&pin).unwrap();
+        assert_eq!(stamp().unwrap(), initial);
+        std::fs::remove_file(dir.join(super::super::WHITE)).unwrap();
+        assert_eq!(stamp(), None);
+    }
 
     #[test]
     fn windows_reads_each_color_as_the_large_icon() {
