@@ -4,6 +4,16 @@ Terminex is a fork of [Termexo](https://github.com/gemron/Termexo) by gemron and
 
 What this fork adds: pane names that say what the conversation is about, a color per pane, one thin bar per pane, usage of every signed-in account at the top, phone control for a single Claude pane, and a fast search of old conversations.
 
+### Connect Claude Code and Codex
+
+Select **Connect accounts** on the welcome screen or open **Settings → Claude & Codex**. You can set up either assistant before creating a workspace. If the CLI is missing, select **Install**, complete installation, then return to this screen and refresh.
+
+- **Already signed in** — Terminex uses the existing CLI session for the same Windows user and CLI configuration. Nothing needs to be imported. A separate WSL installation, a different CLI home or an expired login may need its own sign-in.
+- **Subscription** — Select **Sign in with Claude** or **Sign in with ChatGPT** and finish in your browser. Use an eligible plan. An existing CLI configured for API billing keeps that behavior.
+- **API key** — Select **Add API key** for the provider, paste its key and select **Save and use key**. Windows Credential Manager stores it. API usage is billed separately from subscriptions. Claude Code may ask you to approve the key on first use. A saved key is checked by the provider when you use it.
+
+The two preferences apply independently to new terminals. **Use CLI sign-in** switches back to an existing CLI session. **Manage key** lets you replace or remove a saved key. Running and restored terminals retain their selected profiles. **Login accounts** still manages isolated accounts.
+
 ### Change the Terminex icon
 
 **Crimson** with a white logo is the default for new profiles. Updates preserve saved icon choices. Open **Settings → Appearance → Icon color** to see the current 12 designs, including Maroon, Orange, Blue, Navy, Pink and Transparent. Expand **Legacy** to find all 12 silver circle and square icons.

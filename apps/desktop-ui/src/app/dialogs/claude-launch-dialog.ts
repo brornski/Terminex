@@ -21,7 +21,8 @@ import { LaunchDialogShellComponent } from './launch-dialog-shell';
 import { ApprovalLevelPickerComponent } from './approval-level-picker';
 import { ApprovalSettingsService } from '../core/services/approval-settings.service';
 import { ModelCatalogService } from '../core/services/model-catalog.service';
-import { launchProfileId, officialModelId, OFFICIAL_MODEL_PREFIX } from '../core/models/launch-model-choice';
+import { connectionDefaults } from '../core/services/assistant-connection';
+import { launchProfileId, officialModelId } from '../core/models/launch-model-choice';
 
 export interface ClaudeLaunchDialogValue {
   name: string;
@@ -109,14 +110,16 @@ const CONTEXT_1M_OFF = 'off';
               <option [value]="profile.id">
                 {{ profile.name }} ·
                 {{
-                  profile.authenticated
+                  apiSelected() ? "API key" : profile.authenticated
                     ? ('common.authenticated' | t)
                     : ('common.unauthenticated' | t)
                 }}
               </option>
             }
           </select>
-          @if (!claudeAccounts().length) {
+          @if (apiSelected()) {
+            <small>Uses the saved API key. API usage is billed separately.</small>
+          } @else if (!claudeAccounts().length) {
             <small class="account-warning">{{ 'launch.noAccountProfile' | t }}</small>
           } @else if (selectedAccount() && !selectedAccount()?.authenticated) {
             <!--
@@ -230,16 +233,16 @@ export class ClaudeLaunchDialogComponent {
   protected readonly claudeProfiles = computed(() =>
     this.profiles().filter((profile) => profileServes(profile, 'claude')),
   );
+  private readonly connection = computed(() =>
+    connectionDefaults('claude', this.profiles(), this.accountProfiles()),
+  );
+  protected readonly apiSelected = computed(() =>
+    this.claudeProfiles().some(profile => profile.id === this.resolvedProfileId() && profile.hasCredential),
+  );
   protected readonly resolvedAccountProfileId = computed(
-    () => resolveAccountProfileId(this.accountProfiles(), 'claude', this.accountProfileId()) ?? '',
+    () => resolveAccountProfileId(this.accountProfiles(), 'claude', this.accountProfileId() || this.connection().accountId) ?? '',
   );
-  protected readonly resolvedProfileId = computed(
-    () =>
-      this.profileId() ||
-      this.claudeProfiles().find((profile) => profile.isDefault)?.id ||
-      this.claudeProfiles()[0]?.id ||
-      OFFICIAL_MODEL_PREFIX,
-  );
+  protected readonly resolvedProfileId = computed(() => this.profileId() || this.connection().modelId);
   protected readonly canLaunch = computed(
     () => Boolean(this.installation()?.healthy) && Boolean(this.resolvedProfileId()),
   );

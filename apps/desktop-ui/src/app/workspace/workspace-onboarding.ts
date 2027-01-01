@@ -28,6 +28,7 @@ export class WorkspaceOnboardingComponent {
   protected readonly preview = !hasBackend();
 
   readonly workspace = input<Pick<Workspace, 'name' | 'projectPath'> | null>(null);
+  readonly connectionsRequested = output<void>();
   readonly createRequested = output<void>();
   readonly launchRequested = output<AgentType>();
   readonly shellDirectoryRequested = output<void>();

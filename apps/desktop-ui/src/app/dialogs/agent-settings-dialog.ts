@@ -63,6 +63,7 @@ import { StoragePanelComponent } from './storage-panel';
 import { McpServerPanelComponent } from './mcp-server-panel';
 import { registerMcpServerTranslations } from '../core/i18n/mcp-server.i18n';
 import { AGENT_ICONS, AGENT_LABELS } from '../core/models/workspace.models';
+import { AssistantConnectionsComponent } from './assistant-connections';
 import { AgentInstallPanelComponent } from './agent-install-panel';
 import { isTauriRuntime } from '../core/services/tauri-runtime';
 import { WindowControlsService, type WindowCloseBehavior } from '../core/services/window-controls.service';
@@ -77,6 +78,7 @@ export type SettingsTab =
   | 'window'
   | 'updates'
   | 'cli'
+  | 'connections'
   | 'accounts'
   | 'models'
   | 'mcp'
@@ -93,6 +95,8 @@ registerTranslations({
   en: {
     'email.keywords': 'mail alert SMTP inbox approval waiting input notify',
     'wechat.tab': 'WeChat notifications',
+    'settings.assistantConnections': 'Claude & Codex',
+    'settings.assistantSearch': 'connect account subscriptions sign in login ChatGPT OpenAI Anthropic API keys CLI',
     'settings.hostCredentialStorage': 'Host operating system credential store',
   },
 });
@@ -129,6 +133,7 @@ const DEFAULT_ALERT_THRESHOLD = 80;
     RemoteAccessPanelComponent,
     StoragePanelComponent,
     McpServerPanelComponent,
+    AssistantConnectionsComponent,
     AgentInstallPanelComponent,
     AppUpdatePanelComponent,
     AppearancePanelComponent,
@@ -340,6 +345,12 @@ const DEFAULT_ALERT_THRESHOLD = 80;
                 [workspaceId]="activeWorkspaceId()"
                 (networkRequested)="selectTab('network')"
               />
+            }
+            @case ('connections') {
+              @defer (on immediate) {
+                <app-assistant-connections [storage]="credentialStorage()"
+                  (install)="openInstaller($event)" (manageAccounts)="selectTab('accounts')" />
+              }
             }
             @case ('accounts') {
               <div class="settings-split account-settings">
@@ -1426,6 +1437,10 @@ export class AgentSettingsDialogComponent {
     {
       section: 'settings.sectionBasics',
       tabs: [
+        ...(isTauriRuntime() ? [{
+          id: 'connections' as const, label: 'settings.assistantConnections',
+          icon: 'link', keywords: 'settings.assistantSearch',
+        }] : []),
         { id: 'models', label: 'settings.tabModels', icon: 'sliders', keywords: 'settings.modelSearchTerms' },
         { id: 'accounts', label: 'settings.tabAccounts', icon: 'users', keywords: 'settings.accountSearchTerms' },
         { id: 'approval', label: 'approval.tab', icon: 'shield', keywords: 'approval.search' },
@@ -2192,7 +2207,7 @@ export class AgentSettingsDialogComponent {
 
   protected missingModelId(): boolean {
     return (this.claudeEnabled && !this.claudeModel.trim()) ||
-      (this.codexEnabled && !this.codexModel.trim() && (this.modelProvider !== 'OpenAI' || !!this.codexBaseUrl.trim()));
+      (this.codexEnabled && !this.codexModel.trim() && (this.modelProvider !== 'OpenAI' || !['', 'https://api.openai.com/v1'].includes(this.codexBaseUrl.trim())));
   }
 
   protected editMcp(profile: McpProfile): void {

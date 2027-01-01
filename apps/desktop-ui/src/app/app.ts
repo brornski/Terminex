@@ -270,7 +270,8 @@ import { ServerQueueComponent } from './remote/server-queue';
 import { WorkCenterComponent } from './work-center/work-center';
 import { WorkCenterState } from './work-center/work-center-state';
 import { taskItem, type WorkItem } from './core/models/work-center';
-import { CLI_NATIVE_PROFILE_ID, explicitCliModel, matchesRunningModel } from './core/models/launch-model-choice';
+import { apiProfileId, connectionDefaults, readConnection } from './core/services/assistant-connection';
+import { CLI_NATIVE_PROFILE_ID, explicitCliModel, launchProfileId, matchesRunningModel } from './core/models/launch-model-choice';
 import { ProjectFilesComponent } from './workspace/project-files';
 import { WorkspaceSidebarComponent } from './workspace/workspace-sidebar';
 import { GitWorkbenchComponent } from './git/git-workbench';
@@ -3866,22 +3867,27 @@ export class App {
       const terminalId = createId();
       const source = workspace.terminals.find((terminal) => terminal.id === saved.sourceTerminalId);
       const workingDirectory = source?.workingDirectory || workspace.projectPath;
-      const accountProfileId = isAccountAgentType(agentType)
-        ? this.agents.accountProfiles().find((p) => p.agentType === agentType && p.isDefault)?.id
+      const connection = (agentType === 'claude' || agentType === 'codex') && readConnection(agentType) !== 'default'
+        ? connectionDefaults(agentType, this.agents.modelProfiles(), this.agents.accountProfiles())
         : undefined;
-      const defaultProfile =
-        agentType === 'claude' || agentType === 'codex'
+      const accountProfileId = isAccountAgentType(agentType)
+        ? connection?.accountId ?? this.agents.accountProfiles().find((p) => p.agentType === agentType && p.isDefault)?.id
+        : undefined;
+      const defaultProfile = connection
+        ? this.agents.modelProfiles().find(profile => profile.id === connection.modelId)
+        : agentType === 'claude' || agentType === 'codex'
           ? this.agents
               .modelProfiles()
               .find((p) => (agentType === 'claude' ? p.claudeEnabled : p.codexEnabled) && p.isDefault)
           : undefined;
+      const handoffProfileId = connection ? launchProfileId(connection.modelId) : defaultProfile?.id;
       const approvalLevel = this.approvalSettings.defaultLevel();
       const launch =
         agentType === 'claude'
           ? await this.agents.prepareLaunch({
               terminalId,
               workspaceId: workspace.id,
-              profileId: defaultProfile?.id,
+              profileId: handoffProfileId,
               accountProfileId,
               approvalLevel,
               initialPrompt: doc.prompt,
@@ -3890,7 +3896,7 @@ export class App {
             ? await this.agents.prepareCodexLaunch({
                 terminalId,
                 workspaceId: workspace.id,
-                profileId: defaultProfile?.id,
+                profileId: handoffProfileId,
                 accountProfileId,
                 approvalLevel,
                 initialPrompt: doc.prompt,
@@ -3949,7 +3955,7 @@ export class App {
         command: launch.baseCommand ?? launch.command,
         model: modelLabel,
         workingDirectory,
-        profileId: defaultProfile?.id,
+        profileId: handoffProfileId,
         accountProfileId,
         approvalLevel,
       }, workspace.id);
@@ -6510,7 +6516,7 @@ export class App {
     this.openSettings('cli');
   }
 
-  protected openSettings(tab: SettingsTab = 'models', modelProfileId = ''): void {
+  protected openSettings(tab: SettingsTab = isTauriRuntime() ? 'connections' : 'models', modelProfileId = ''): void {
     this.settingsInitialTab.set(tab);
     this.settingsInitialModelProfileId.set(modelProfileId);
     // Settings is where sign-in states are read and where login is started from, so the list is
@@ -8076,7 +8082,8 @@ export class App {
 
   private async refreshRestoredClaudeLaunches(requested?: TerminalSession): Promise<boolean> {
     const profiles = this.agents.modelProfiles();
-    const defaultProfile = profiles.find((profile) => profile.isDefault) ?? profiles[0];
+    const fallback = profiles.filter(profile => profile.claudeEnabled && profile.id !== apiProfileId('claude'));
+    const defaultProfile = fallback.find(profile => profile.isDefault) ?? fallback[0];
     const restoredClaudeTerminals = this.restoredTerminals('claude', requested);
     if (restoredClaudeTerminals.length === 0) return false;
 
@@ -8086,7 +8093,8 @@ export class App {
       workspaceId,
       terminal,
       profile: terminal.profileId === CLI_NATIVE_PROFILE_ID ? undefined :
-        profiles.find((candidate) => candidate.id === terminal.profileId) ?? defaultProfile,
+        profiles.find((candidate) => candidate.id === terminal.profileId)
+          ?? (terminal.profileId === apiProfileId('claude') ? undefined : defaultProfile),
       sessionId: this.restoredClaudeSessionId(workspaceId, terminal),
     }));
     const reclaim = requested
@@ -8246,6 +8254,9 @@ export class App {
         const profile = terminal.profileId
           ? profiles.find((candidate) => candidate.id === terminal.profileId)
           : undefined;
+        if (terminal.profileId === apiProfileId('codex') && !profile?.hasCredential) {
+          throw new Error(this.i18n.t('restore.invalidCredential', { name: terminal.name }));
+        }
         const task = this.todos
           .tasksFor(workspaceId)
           .find((candidate) => candidate.terminalId === terminal.id);

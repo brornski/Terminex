@@ -985,6 +985,14 @@ impl PtyManager {
                 command.env("PATH", path);
             }
         }
+        // A bearer token inherited from the parent shell takes precedence over a
+        // Claude API key. Only change the child with an explicitly selected key.
+        if request.agent_type.as_deref() == Some("claude")
+            && environment.contains_key("ANTHROPIC_API_KEY")
+            && !environment.contains_key("ANTHROPIC_AUTH_TOKEN")
+        {
+            command.env_remove("ANTHROPIC_AUTH_TOKEN");
+        }
         for (key, value) in environment {
             command.env(key, value);
         }

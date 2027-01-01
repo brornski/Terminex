@@ -1212,6 +1212,7 @@
               (terminalModelSwitchRequested)="openSingleModelSwitch($event)"
               (launchRequested)="launchAgent($event)"
               (shellDirectoryRequested)="openPlainTerminal(true)"
+              (connectionsRequested)="openSettings('connections')"
               (installRequested)="installAgent($event)"
               (terminalStatusChanged)="handleTerminalStatus($event)"
               (terminalRuntimeAttached)="handleTerminalAttached($event)"
@@ -1229,6 +1230,7 @@
           @defer (on immediate) {
             <app-workspace-onboarding
               (createRequested)="createWorkspaceOpen.set(true)"
+              (connectionsRequested)="openSettings('connections')"
               (launchRequested)="launchFromOnboarding($event)"
               (installRequested)="installAgent($event)"
             />

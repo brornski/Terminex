@@ -67,6 +67,7 @@ export class TerminalWorkbenchComponent {
   readonly terminalSessionMenuRequested = output<HTMLButtonElement>();
   readonly terminalSwapRequested = output<{ sourceId: string; targetId: string }>();
   /** Which of the empty state's launch options was picked; the host opens it. */
+  readonly connectionsRequested = output<void>();
   readonly launchRequested = output<AgentType>();
   readonly shellDirectoryRequested = output<void>();
   readonly installRequested = output<ManagedAgentType>();

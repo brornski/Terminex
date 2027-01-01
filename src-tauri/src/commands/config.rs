@@ -41,6 +41,18 @@ pub fn save_model_profile(
     database: State<'_, WorkspaceDatabase>,
     credentials: State<'_, CredentialStore>,
 ) -> Result<ModelProfile, String> {
+    // Quick setup owns these destinations. Never reuse its saved key for a
+    // different host or protocol if someone edits the profile in advanced settings.
+    let valid_destination = match input.id.as_str() {
+        "terminex-claude-api" => input.claude_enabled && !input.codex_enabled
+            && input.claude_base_url.as_deref() == Some("https://api.anthropic.com"),
+        "terminex-codex-api" => input.codex_enabled && !input.claude_enabled
+            && input.codex_base_url.as_deref() == Some("https://api.openai.com/v1"),
+        _ => true,
+    };
+    if !valid_destination {
+        return Err("Create a separate model profile for a different API endpoint.".into());
+    }
     let existing = database
         .find_model_profile(&input.id)
         .map_err(|error| error.to_string())?;
@@ -113,7 +125,10 @@ pub fn save_model_profile(
     if profile.codex_enabled
         && profile.codex_model.is_empty()
         && !(profile.provider.eq_ignore_ascii_case("OpenAI")
-            && profile.codex_base_url.as_deref().unwrap_or("").is_empty())
+            && matches!(
+                profile.codex_base_url.as_deref(),
+                None | Some("https://api.openai.com/v1")
+            ))
     {
         return Err(format!(
             "Choose a Codex model for profile “{}”.",
@@ -153,6 +168,9 @@ pub fn delete_model_profile(
     {
         if let Some(target) = profile.credential_target {
             credentials.delete(&target);
+            if credentials.contains(&target).map_err(|error| error.to_string())? {
+                return Err("The system credential store could not remove the key.".into());
+            }
         }
     }
     database

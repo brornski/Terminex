@@ -872,11 +872,28 @@ export class AgentService {
     this.upsertAccountProfile(profile);
   }
 
+  private readonly statusChecks = new Map<string, symbol>();
+
   async refreshAccountProfile(profileId: string): Promise<void> {
     if (!hasBackend()) {
       return;
     }
-    const profile = await invoke<AccountProfile>('refresh_account_profile', { profileId });
+    // A slower startup check must never replace the status confirmed after login.
+    const check = Symbol();
+    this.statusChecks.set(profileId, check);
+    let profile: AccountProfile;
+    try {
+      profile = await invoke<AccountProfile>('refresh_account_profile', { profileId });
+      if (this.statusChecks.get(profileId) !== check) return;
+    } catch (error) {
+      if (this.statusChecks.get(profileId) === check) {
+        this.accountProfileItems.update(items => items.map(item => item.id === profileId
+          ? { ...item, authenticated: false, diagnostic: 'Could not verify sign-in' } : item));
+      }
+      throw error;
+    } finally {
+      if (this.statusChecks.get(profileId) === check) this.statusChecks.delete(profileId);
+    }
     this.accountProfileItems.update((items) =>
       items.some((item) => item.id === profile.id)
         ? items.map((item) => (item.id === profile.id ? profile : item))

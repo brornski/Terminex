@@ -51,6 +51,20 @@ describe('AgentService CLI detection', () => {
     vi.restoreAllMocks();
   });
 
+  it('keeps a fresh login if an older status check completes last', async () => {
+    const account = { id: 'codex-system', agentType: 'codex' as const, isDefault: true, isSystem: true,
+      name: 'Codex', authenticated: false, diagnostic: 'Signed out' };
+    service['accountProfileItems'].set([account]);
+    let finish!: (result: typeof account) => void;
+    invoke.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    const first = service.refreshAccountProfile(account.id);
+    invoke.mockResolvedValueOnce({ ...account, authenticated: true, diagnostic: 'Signed in with ChatGPT' });
+    await service.refreshAccountProfile(account.id);
+    finish(account);
+    await first;
+    expect(service.accountProfiles()[0].authenticated).toBe(true);
+  });
+
   it('does not silently start in the default mode when an older host ignores a permission', async () => {
     const request = { terminalId: 'tab', claudePermissionMode: 'acceptEdits' as const };
     invoke.mockResolvedValueOnce({ command: 'claude', executablePath: 'claude' });

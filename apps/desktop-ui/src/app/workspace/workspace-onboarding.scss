@@ -64,6 +64,19 @@ h2 {
 strong {
   font-weight: 620;
 }
+.connect-assistants {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-box);
+  background: var(--surface-raised);
+  padding: 20px 22px;
+
+  div { flex: 1 1 240px; }
+  p { margin-top: 5px; }
+}
 .assistant-disclosure {
   margin: 8px 0 0;
   summary {

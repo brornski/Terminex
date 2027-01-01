@@ -22,6 +22,18 @@
     }
   </header>
 
+  @if (desktop) {
+    <section class="connect-assistants">
+      <div>
+        <h2>Claude &amp; Codex</h2>
+        <p>Terminex picks up local CLI sign-ins automatically. You can also connect a subscription or API key.</p>
+      </div>
+      <button type="button" class="btn btn-sm" data-testid="onboarding-connect" (click)="connectionsRequested.emit()">
+        <app-icon name="link" [size]="14" /> Connect accounts
+      </button>
+    </section>
+  }
+
   @if (preview) {
     <p class="preview-note" role="status">{{ 'onboarding.preview' | t }}</p>
   } @else if (workspace()) {

@@ -38,6 +38,7 @@ import {
   OFFICIAL_MODEL_PREFIX,
   officialModelId,
 } from '../core/models/launch-model-choice';
+import { apiProfileId } from '../core/services/assistant-connection';
 import { AGENT_ICONS, AGENT_LABELS } from '../core/models/workspace.models';
 import { AgentService } from '../core/services/agent.service';
 import { CodexModelCatalogService } from '../core/services/codex-model-catalog.service';
@@ -1288,7 +1289,7 @@ export class SessionResumeDialogComponent {
         }
       }
       if (isSameAgent && rawPrevModel) {
-        const matchedProfile = profiles.find((p) => profileModel(p, agent) === rawPrevModel);
+        const matchedProfile = profiles.find((p) => p.id !== apiProfileId(agent) && profileModel(p, agent) === rawPrevModel);
         if (matchedProfile) {
           this.profileChoice.set(matchedProfile.id);
           return;

@@ -429,6 +429,7 @@ export interface ProviderApiModel {
 }
 
 export interface AccountLoginRequest {
+  browserLogin?: boolean;
   terminalId: string;
   workspaceId?: string;
   accountProfileId: string;

@@ -1,0 +1,124 @@
+@if (login(); as session) {
+  <div class="heading">
+    <h2>{{ session.name }}</h2>
+    <button type="button" class="btn btn-sm btn-ghost" (click)="closeLogin()">Cancel sign-in</button>
+  </div>
+  <p>Finish in your browser. If it doesn’t open, follow the CLI instructions below.</p>
+  <div class="login">
+    <app-terminal-panel [session]="session" [active]="true"
+      (accountLoginRetryRequested)="retry()" (closeRequested)="closeLogin()"
+      (statusChanged)="$event.status === 'FAILED' && closeLogin(true)" />
+  </div>
+} @else {
+  <div class="intro">
+    <h2>Claude &amp; Codex</h2>
+    <p>Terminex uses existing CLI sign-ins on this computer automatically. Choose how each new terminal connects.</p>
+  </div>
+  @if (problem()) { <p class="notice error" role="alert">{{ problem() }}</p> }
+  @if (message()) { <p class="notice" role="status">{{ message() }}</p> }
+
+  @for (row of rows(); track row.agent) {
+    <section [attr.data-connection]="row.agent" [attr.aria-label]="row.name">
+      <div class="heading">
+        <span class="logo" [class.claude]="row.agent === 'claude'"><app-icon [name]="row.icon" [size]="22" /></span>
+        <h3>{{ row.name }}</h3>
+        <span class="badge" [class.ready]="row.ready" role="status">{{ row.status }}</span>
+        <button type="button" class="btn btn-square btn-sm btn-ghost refresh" [disabled]="!!busy()"
+          [attr.aria-label]="'Refresh ' + row.name + ' status'" title="Refresh CLI status" (click)="refresh(row.agent)">
+          <app-icon name="refresh" [size]="15" />
+        </button>
+      </div>
+      @if (row.readiness !== 'ready') {
+        <div class="option">
+          @if (row.readiness === 'checking') {
+            <p>Checking for {{ row.name }}…</p>
+          } @else {
+            <p>Install {{ row.name }} to use your subscription or an API key.</p>
+            <button type="button" class="btn btn-sm btn-primary" (click)="install.emit(row.agent)">
+              {{ row.readiness === 'missing' ? 'Install' : 'Repair' }} {{ row.name }}
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="option">
+          <div>
+            <strong>{{ row.system?.diagnostic === 'CLI API key' || row.system?.diagnostic === 'CLI provider'
+              ? 'Local CLI account' : row.subscription + ' subscription' }}</strong>
+            <p>
+              @if (row.checking) { Checking your CLI sign-in… }
+              @else if (row.system?.authenticated) {
+                {{ row.system?.diagnostic }} · {{ row.usingCli ? 'Using CLI sign-in' : 'Available in the CLI' }}
+              } @else if (row.system?.diagnostic === 'Could not verify sign-in') {
+                Could not verify sign-in. Try refreshing.
+              } @else { Sign in through your browser with an eligible plan. }
+              @if (row.system?.diagnostic === 'CLI API key') {
+                The CLI is configured for API billing. Check its API settings before switching to a subscription.
+              }
+            </p>
+          </div>
+          @if (row.system?.authenticated && !row.usingCli) {
+            <button type="button" class="btn btn-sm" [disabled]="!!busy()" (click)="choose(row.agent, 'cli')">
+              Use CLI sign-in
+            </button>
+          } @else if (!row.system?.authenticated || row.system?.diagnostic === 'CLI API key') {
+            <button type="button" class="btn btn-sm" [class.btn-primary]="!row.usingApi"
+              [disabled]="!!busy() || !row.system || row.checking" (click)="signIn(row.agent)">
+              Sign in with {{ row.subscription }}
+            </button>
+          } @else {
+            <span class="selected"><app-icon name="check" [size]="14" /> In use</span>
+          }
+        </div>
+        <div class="option">
+          <div>
+            <strong>{{ row.vendor }} API key</strong>
+            <p>API usage is billed separately. {{ row.api?.hasCredential ? 'Key saved in ' + storage() + '.' : '' }}</p>
+          </div>
+          <div class="actions">
+            @if (row.api?.hasCredential && !row.usingApi) {
+              <button type="button" class="btn btn-sm" [disabled]="!!busy()" (click)="choose(row.agent, 'api')">Use API key</button>
+            }
+            @if (row.usingApi && row.api?.hasCredential) {
+              <span class="selected"><app-icon name="check" [size]="14" /> In use</span>
+            }
+            @if (editing() !== row.agent) {
+              <button type="button" class="btn btn-sm" [disabled]="!!busy()" (click)="edit(row.agent)">
+                {{ row.api?.hasCredential ? 'Manage key' : 'Add API key' }}
+              </button>
+            }
+          </div>
+        </div>
+        @if (editing() === row.agent) {
+          <div class="key-editor">
+            <label>
+              <strong>{{ row.api?.hasCredential ? 'Replace' : 'Enter' }} {{ row.vendor }} API key</strong>
+              <input #key class="input input-sm input-bordered" type="password" autocomplete="new-password"
+                autocapitalize="off" spellcheck="false" placeholder="Paste API key" [disabled]="!!busy()"
+                (keydown.enter)="$event.preventDefault(); saveKey(row.agent, key)" />
+            </label>
+            <p>Saved in {{ storage() }}. You can switch back to the CLI at any time.
+              @if (row.agent === 'claude') { Claude Code may ask you to approve this key once. }
+            </p>
+            <div class="actions">
+              @if (row.api?.hasCredential) {
+                @if (removing() === row.agent) {
+                  <button type="button" class="btn btn-sm btn-error" [disabled]="!!busy()" (click)="forgetKey(row.agent)">Confirm removal</button>
+                } @else {
+                  <button type="button" class="btn btn-sm btn-ghost" (click)="removing.set(row.agent)">Remove key</button>
+                }
+              }
+              <button type="button" class="btn btn-sm btn-ghost" [disabled]="!!busy()" (click)="edit(null)">Cancel</button>
+              <button type="button" class="btn btn-sm btn-primary" [disabled]="!!busy()" (click)="saveKey(row.agent, key)">Save and use key</button>
+            </div>
+          </div>
+        }
+        @if (row.choice !== 'default' && row.customDefaults) {
+          <button class="btn btn-xs btn-ghost" type="button" [disabled]="!!busy()" (click)="choose(row.agent, 'default')">Use profile defaults</button>
+        }
+      }
+    </section>
+  }
+  <button class="btn btn-sm btn-ghost" type="button" (click)="manageAccounts.emit()">
+    <app-icon name="users" [size]="15" /> Manage other accounts
+  </button>
+}

@@ -4,6 +4,7 @@ import { describe, it, beforeEach, expect, vi } from 'vitest';
 import { ClaudeLaunchDialogComponent, type ClaudeLaunchDialogValue } from './claude-launch-dialog';
 import { ModelCatalogService } from '../core/services/model-catalog.service';
 import type { CatalogModel } from '../core/models/model-catalog';
+import { apiProfile, saveConnection } from '../core/services/assistant-connection';
 import { CLI_NATIVE_PROFILE_ID } from '../core/models/launch-model-choice';
 import type { ModelProfile } from '../core/models/agent.models';
 
@@ -27,6 +28,31 @@ describe('Claude launch model selection', () => {
     const select = root.querySelector<HTMLSelectElement>('.profile-field select')!;
     select.value = value; select.dispatchEvent(new Event('change')); fixture.detectChanges();
   }
+  it('launches with the selected API key while the local CLI is signed out', async () => {
+    Object.defineProperty(window, '__TAURI_INTERNALS__', { value: {}, configurable: true });
+    try {
+      saveConnection('claude', 'api');
+      const api = { ...apiProfile('claude', ''), hasCredential: true };
+      fixture.componentRef.setInput('profiles', [custom, api]);
+      fixture.componentRef.setInput('accountProfiles', [{
+        id: 'claude-system', agentType: 'claude', name: 'System', isDefault: true,
+        isSystem: true, authenticated: false, diagnostic: 'Signed out',
+      }]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(root.querySelector('.account-blocker')).toBeNull();
+      expect(root.textContent).toContain('API usage is billed separately');
+      const launches: ClaudeLaunchDialogValue[] = [];
+      fixture.componentInstance.launched.subscribe(value => launches.push(value));
+      root.querySelector<HTMLButtonElement>('footer .primary')!.click();
+      expect(launches[0]).toMatchObject({ profileId: api.id, accountProfileId: 'claude-system' });
+    } finally {
+      saveConnection('claude', 'default');
+      Reflect.deleteProperty(window, '__TAURI_INTERNALS__');
+    }
+  });
+
   it('launches an official model independently of a custom default and preserves account selection', () => {
     expect(root.querySelector('option[value="custom"]')).not.toBeNull();
     expect(root.querySelector('option[value="official:claude-current"]')).not.toBeNull();

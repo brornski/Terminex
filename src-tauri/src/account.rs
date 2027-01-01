@@ -270,7 +270,62 @@ pub fn environment(profile: &AccountProfile) -> HashMap<String, String> {
     environment
 }
 
+// Only pass known labels to the UI. Some versions of `codex login status` print
+// a fragment of the key, and Claude's JSON may include personal account details.
+fn claude_sign_in(stdout: &[u8], success: bool) -> (bool, &'static str) {
+    let value = serde_json::from_slice::<Value>(stdout).unwrap_or(Value::Null);
+    let method = value.get("authMethod").and_then(Value::as_str);
+    let signed_in = value
+        .get("loggedIn")
+        .and_then(Value::as_bool)
+        .unwrap_or(success && method.is_some() && method != Some("none"));
+    if !signed_in {
+        return (
+            false,
+            if value.is_object() {
+                "Signed out"
+            } else {
+                "Could not verify sign-in"
+            },
+        );
+    }
+    (
+        true,
+        match method {
+            Some("claude.ai") => "Signed in with Claude",
+            Some("api_key" | "api_key_helper") => "CLI API key",
+            Some("third_party") => "CLI provider",
+            _ => "Signed in through Claude Code",
+        },
+    )
+}
+
+fn codex_sign_in(detail: &str, success: bool) -> (bool, &'static str) {
+    let detail = detail.to_ascii_lowercase();
+    if !success {
+        return (
+            false,
+            if detail.contains("not logged in") || detail.contains("not signed in") {
+                "Signed out"
+            } else {
+                "Could not verify sign-in"
+            },
+        );
+    }
+    (
+        true,
+        if detail.contains("api key") || detail.contains("api_key") {
+            "CLI API key"
+        } else if detail.contains("chatgpt") {
+            "Signed in with ChatGPT"
+        } else {
+            "Signed in through Codex"
+        },
+    )
+}
+
 pub fn refresh_status(mut profile: AccountProfile) -> AccountProfile {
+    profile.authenticated = false;
     if let Err(error) = prepare_managed_directory(&profile) {
         profile.diagnostic = error;
         return profile;
@@ -294,35 +349,18 @@ pub fn refresh_status(mut profile: AccountProfile) -> AccountProfile {
                 &environment(&profile),
             ) {
                 Ok(output) => {
-                    let value =
-                        serde_json::from_slice::<Value>(&output.stdout).unwrap_or(Value::Null);
-                    profile.authenticated = value
-                        .get("loggedIn")
-                        .and_then(Value::as_bool)
-                        .unwrap_or(output.status.success());
-                    profile.diagnostic = value
-                        .get("authMethod")
-                        .and_then(Value::as_str)
-                        .filter(|method| !method.is_empty() && *method != "none")
-                        .map(|method| format!("Signed in · {method}"))
-                        .unwrap_or_else(|| "Signed out".into());
+                    let (authenticated, label) = claude_sign_in(&output.stdout, output.status.success());
+                    profile.authenticated = authenticated;
+                    profile.diagnostic = label.into();
                 }
                 Err(error) => profile.diagnostic = format!("Could not check sign-in status: {error}"),
             }
         }
         "codex" => match run_cli(executable, &["login", "status"], &environment(&profile)) {
             Ok(output) => {
-                profile.authenticated = output.status.success();
-                let detail = output_text(&output);
-                profile.diagnostic = if profile.authenticated {
-                    if detail.is_empty() {
-                        "Signed in to ChatGPT".into()
-                    } else {
-                        detail
-                    }
-                } else {
-                    "Signed out".into()
-                };
+                let (authenticated, label) = codex_sign_in(&output_text(&output), output.status.success());
+                profile.authenticated = authenticated;
+                profile.diagnostic = label.into();
             }
             Err(error) => profile.diagnostic = format!("Could not check sign-in status: {error}"),
         },
@@ -808,6 +846,43 @@ mod tests {
     }
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn sign_in_status_displays_only_recognized_labels() {
+        assert_eq!(
+            codex_sign_in("Logged in using an API key - sample-fragment", true),
+            (true, "CLI API key")
+        );
+        assert_eq!(
+            codex_sign_in("Logged in using ChatGPT", true),
+            (true, "Signed in with ChatGPT")
+        );
+        assert_eq!(codex_sign_in("Not logged in", false), (false, "Signed out"));
+        assert_eq!(
+            codex_sign_in("other details", false),
+            (false, "Could not verify sign-in")
+        );
+        assert_eq!(
+            claude_sign_in(br#"{"loggedIn":true,"authMethod":"claude.ai"}"#, true),
+            (true, "Signed in with Claude")
+        );
+        assert_eq!(
+            claude_sign_in(br#"{"loggedIn":true,"authMethod":"api_key"}"#, true),
+            (true, "CLI API key")
+        );
+        assert_eq!(
+            claude_sign_in(
+                br#"{"loggedIn":true,"authMethod":"some private data"}"#,
+                true
+            ),
+            (true, "Signed in through Claude Code")
+        );
+        assert_eq!(
+            claude_sign_in(br#"{"loggedIn":false}"#, true),
+            (false, "Signed out")
+        );
+        assert!(!claude_sign_in(b"unexpected output", true).0);
+    }
 
     #[cfg(windows)]
     #[test]

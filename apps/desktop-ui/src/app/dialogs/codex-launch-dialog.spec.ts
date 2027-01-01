@@ -7,6 +7,7 @@ import {
 } from '../core/models/agent.models';
 import { CodexLaunchDialogComponent, type CodexLaunchDialogValue } from './codex-launch-dialog';
 import { CodexModelCatalogService } from '../core/services/codex-model-catalog.service';
+import { apiProfile, saveConnection } from '../core/services/assistant-connection';
 import { CLI_NATIVE_PROFILE_ID } from '../core/models/launch-model-choice';
 
 const INSTALLATION: AgentInstallation = {
@@ -73,6 +74,31 @@ describe('CodexLaunchDialogComponent', () => {
     fixture.componentRef.setInput('profiles', [MINIMAX, OPENAI]);
     fixture.detectChanges();
     await fixture.whenStable();
+  });
+
+  it('launches with the selected API key while the local CLI is signed out', async () => {
+    Object.defineProperty(window, '__TAURI_INTERNALS__', { value: {}, configurable: true });
+    try {
+      saveConnection('codex', 'api');
+      const api = { ...apiProfile('codex', ''), hasCredential: true };
+      fixture.componentRef.setInput('profiles', [MINIMAX, api]);
+      fixture.componentRef.setInput('accountProfiles', [{
+        id: 'codex-system', agentType: 'codex', name: 'System', isDefault: true,
+        isSystem: true, authenticated: false, diagnostic: 'Signed out',
+      }]);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(root.querySelector('.account-blocker')).toBeNull();
+      expect(root.textContent).toContain('API usage is billed separately');
+      const launches: CodexLaunchDialogValue[] = [];
+      fixture.componentInstance.launched.subscribe(value => launches.push(value));
+      root.querySelector<HTMLButtonElement>('footer .primary')!.click();
+      expect(launches[0]).toMatchObject({ profileId: api.id, accountProfileId: 'codex-system' });
+    } finally {
+      saveConnection('codex', 'default');
+      Reflect.deleteProperty(window, '__TAURI_INTERNALS__');
+    }
   });
 
   it('shows the model supplied by the selected profile before launch', () => {

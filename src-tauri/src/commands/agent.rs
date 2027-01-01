@@ -563,6 +563,8 @@ pub struct PrepareAntigravityLaunchRequest {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PrepareAccountLoginRequest {
+    #[serde(default)]
+    pub browser_login: bool,
     pub terminal_id: String,
     pub workspace_id: Option<String>,
     pub account_profile_id: String,
@@ -664,6 +666,7 @@ pub fn prepare_claude_launch(
     let profile = select_profile(&profiles, request.profile_id.as_deref(), |profile| {
         profile.claude_enabled
     });
+    validate_setup_key(request.profile_id.as_deref(), profile.as_ref())?;
     let runtime = hooks
         .prepare_claude_runtime(&request.terminal_id)
         .map_err(|error| error.to_string())?;
@@ -724,7 +727,7 @@ pub fn prepare_claude_launch(
                         profile.name
                     )
                 })?;
-            environment.insert("ANTHROPIC_AUTH_TOKEN".into(), token);
+            environment.insert(claude_credential_variable(profile).into(), token);
         }
     }
     environment.extend(network_environment(
@@ -856,6 +859,7 @@ pub fn prepare_codex_launch(
     let profile = select_profile(&profiles, request.profile_id.as_deref(), |profile| {
         profile.codex_enabled
     });
+    validate_setup_key(request.profile_id.as_deref(), profile.as_ref())?;
     let mut environment =
         account_profile_environment(&database, request.account_profile_id.as_deref(), "codex")?;
 
@@ -910,7 +914,8 @@ pub fn prepare_codex_launch(
     let effective_model = request
         .model
         .filter(|value| !value.trim().is_empty())
-        .or_else(|| profile.as_ref().map(|profile| profile.codex_model.clone()));
+        .or_else(|| profile.as_ref().map(|profile| profile.codex_model.clone()))
+        .filter(|model| !model.trim().is_empty());
     let mut provider_configs = codex_provider_configs(profile.as_ref())?;
     if let (Some(profile), Some(model)) = (profile.as_ref(), effective_model.as_deref()) {
         if let Some(metadata) = codex_model_metadata(profile, model) {
@@ -1701,10 +1706,15 @@ pub fn prepare_account_login(
     credentials: State<'_, CredentialStore>,
     launch_environment: State<'_, LaunchEnvironmentStore>,
 ) -> Result<AgentLaunchSpec, String> {
-    let profile = database
+    let mut profile = database
         .find_account_profile(&request.account_profile_id)
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "Account profile not found.".to_owned())?;
+    // The setup button always means a browser sign-in, even if the advanced
+    // account editor last used device code, Console or SSO. Leave its settings intact.
+    if request.browser_login && profile.is_system {
+        profile.login_method = crate::config::AccountLoginMethod::Browser;
+    }
     let mut environment = account::environment(&profile);
     environment.extend(network_environment(
         &database,
@@ -1913,7 +1923,12 @@ fn select_profile(
     if requested_id == Some("__termexo_cli_native__") {
         return None;
     }
-    let usable = |profile: &&ModelProfile| serves_agent(profile);
+    // Quick setup keys are opt-in per assistant. A missing model profile, an
+    // old workspace or an automated task must never implicitly spend one.
+    let usable = |profile: &&ModelProfile| {
+        serves_agent(profile)
+            && (!is_setup_key(&profile.id) || requested_id == Some(profile.id.as_str()))
+    };
     requested_id
         .and_then(|profile_id| {
             profiles
@@ -1929,6 +1944,22 @@ fn select_profile(
         })
         .or_else(|| profiles.iter().find(usable))
         .cloned()
+}
+
+fn is_setup_key(id: &str) -> bool {
+    matches!(id, "terminex-claude-api" | "terminex-codex-api")
+}
+
+fn validate_setup_key(
+    requested: Option<&str>,
+    profile: Option<&ModelProfile>,
+) -> Result<(), String> {
+    if let Some(id) = requested.filter(|id| is_setup_key(id)) {
+        if !profile.is_some_and(|p| p.id == id && p.credential_target.is_some()) {
+            return Err("The saved API key was removed. Select a connection in Settings.".into());
+        }
+    }
+    Ok(())
 }
 
 /// Rebuilds the environment a terminal was launched with, from what the terminal itself records.
@@ -2101,6 +2132,7 @@ fn model_agent_relaunch_environment(
             .find(|profile| profile.id == profile_id),
         None => None,
     };
+    validate_setup_key(request.model_profile_id, profile.as_ref())?;
     if let Some(profile) = profile.as_ref() {
         // Codex takes its provider from `-c` overrides on the command line, which the terminal
         // already stores; only Claude reads the provider out of the environment.
@@ -2111,15 +2143,17 @@ fn model_agent_relaunch_environment(
             ));
         }
         if let Some(target) = profile.credential_target.as_deref() {
-            // A missing key is not fatal here: the terminal is reconnecting, and refusing to
-            // start it would be worse than letting the CLI report the problem itself.
+            // Preserve legacy gateway behavior, but never change a quick-setup
+            // terminal's billing method when the credential store is unavailable.
             if let Ok(Some(token)) = credentials.get_optional(target) {
                 let key = if agent_type == "claude" {
-                    "ANTHROPIC_AUTH_TOKEN"
+                    claude_credential_variable(profile)
                 } else {
                     "OPENAI_API_KEY"
                 };
                 environment.insert(key.into(), token);
+            } else if is_setup_key(&profile.id) {
+                return Err("The saved API key is unavailable. Check Claude & Codex in Settings.".into());
             }
         }
     }
@@ -2129,6 +2163,17 @@ fn model_agent_relaunch_environment(
         request.workspace_id,
     )?);
     Ok(environment)
+}
+
+fn claude_credential_variable(profile: &ModelProfile) -> &'static str {
+    match profile
+        .claude_base_url
+        .as_deref()
+        .map(|url| url.trim_end_matches('/'))
+    {
+        None | Some("https://api.anthropic.com") => "ANTHROPIC_API_KEY",
+        _ => "ANTHROPIC_AUTH_TOKEN",
+    }
 }
 
 /// Claude reads its provider from the environment, so the profile becomes env vars.
@@ -2311,6 +2356,10 @@ fn anthropic_profile_environment(
     };
 
     environment.insert("ANTHROPIC_BASE_URL".into(), base_url.into());
+    if claude_credential_variable(profile) == "ANTHROPIC_API_KEY" {
+        // Let Claude resolve its own aliases and subagent models on the official API.
+        return environment;
+    }
     environment.insert("API_TIMEOUT_MS".into(), "3000000".into());
     // Do NOT force CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 on custom endpoints:
     // disabling feature-flag fetching forces Claude Code v2.1.282+ into server-side
@@ -2569,6 +2618,36 @@ mod tests {
                 .map(String::as_str),
             Some("max")
         );
+    }
+
+    #[test]
+    fn quick_setup_keys_require_an_explicit_profile_choice() {
+        let profiles = vec![profile("terminex-codex-api", "OpenAI")];
+        assert!(select_profile(&profiles, None, |_| true).is_none());
+        assert!(select_profile(&profiles, Some("removed"), |_| true).is_none());
+        assert!(select_profile(&profiles, Some("terminex-codex-api"), |_| true).is_some());
+        assert!(validate_setup_key(Some("terminex-codex-api"), None).is_err());
+        assert!(validate_setup_key(Some("terminex-claude-api"), Some(&profiles[0])).is_err());
+        assert!(validate_setup_key(Some("terminex-codex-api"), Some(&profiles[0])).is_ok());
+    }
+
+    #[test]
+    fn quick_setup_uses_official_key_auth_without_changing_native_logins() {
+        let mut claude = profile("terminex-claude-api", "Anthropic");
+        claude.claude_base_url = Some("https://api.anthropic.com".into());
+        claude.claude_model = "sonnet".into();
+        assert_eq!(claude_credential_variable(&claude), "ANTHROPIC_API_KEY");
+        assert_eq!(claude_profile_environment(Some(&claude), false).len(), 1);
+        claude.claude_base_url = Some("https://gateway.example.test".into());
+        assert_eq!(claude_credential_variable(&claude), "ANTHROPIC_AUTH_TOKEN");
+
+        let mut codex = profile("terminex-codex-api", "OpenAI");
+        codex.codex_base_url = Some("https://api.openai.com/v1".into());
+        let flags = codex_provider_configs(Some(&codex)).unwrap().join(" ");
+        assert!(flags.contains("https://api.openai.com/v1"));
+        assert!(flags.contains("env_key=") && flags.contains("OPENAI_API_KEY"));
+        assert!(!flags.contains("credential_target"));
+        assert_eq!(codex_provider_configs(None).unwrap().len(), 1);
     }
 
     #[test]

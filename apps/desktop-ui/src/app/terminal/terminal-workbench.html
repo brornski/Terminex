@@ -85,6 +85,7 @@
   @defer (on immediate) {
     <app-workspace-onboarding
       [workspace]="workspace()"
+      (connectionsRequested)="connectionsRequested.emit()"
       (launchRequested)="launchRequested.emit($event)"
       (shellDirectoryRequested)="shellDirectoryRequested.emit()"
       (installRequested)="installRequested.emit($event)"
