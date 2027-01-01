@@ -10,7 +10,7 @@ const GROUPS = [
   { shape: 'Circle', icons: COLORS.map(color => ({ color, id: `${color}-Circle` as const })) },
   { shape: 'Square', icons: COLORS.map(color => ({ color, id: color })) },
 ] as const;
-const DEFAULT_COLOR: IconChoice = 'Lime-Circle';
+const DEFAULT_COLOR: IconChoice = 'Crimson-Circle';
 const PREVIEW_KEY = 'terminex.iconColor';
 
 @Injectable({ providedIn: 'root' })
@@ -59,23 +59,27 @@ export class AppIconService {
     }
   }
 
-  async select(color: IconChoice): Promise<void> {
-    if (!this.available || this.busy() || !this.options.includes(color)) return;
+  async select(color: IconChoice): Promise<boolean> {
+    if (!this.available || this.busy() || this.selected() === color || !this.options.includes(color)) {
+      return false;
+    }
     this.busy.set(true);
     this.error.set('');
     try {
       if (this.desktop) await invoke('set_icon_color', { color });
       else localStorage.setItem(PREVIEW_KEY, color);
       this.selected.set(color);
+      return this.pending();
     } catch {
       this.error.set('Could not save the icon color. Try again.');
+      return false;
     } finally {
       this.busy.set(false);
     }
   }
 
-  reset(): void {
-    if (this.selected() !== DEFAULT_COLOR) void this.select(DEFAULT_COLOR);
+  reset(): Promise<boolean> {
+    return this.select(DEFAULT_COLOR);
   }
 
   async showPack(): Promise<void> {

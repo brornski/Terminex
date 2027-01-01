@@ -48,6 +48,10 @@ macro_rules! variant {
 // The first entry is the default. Bare color names preserve existing square preferences.
 static COLORS: &[Variant] = &[
     variant!(
+        "Crimson-Circle",
+        "../apps/desktop-ui/public/terminex-crimson-circle.png"
+    ),
+    variant!(
         "Lime-Circle",
         "../apps/desktop-ui/public/terminex-lime-circle.png"
     ),
@@ -58,10 +62,6 @@ static COLORS: &[Variant] = &[
     variant!(
         "Marigold-Circle",
         "../apps/desktop-ui/public/terminex-marigold-circle.png"
-    ),
-    variant!(
-        "Crimson-Circle",
-        "../apps/desktop-ui/public/terminex-crimson-circle.png"
     ),
     variant!(
         "Amethyst-Circle",
@@ -240,15 +240,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_to_circle_lime_and_applies_each_choice_only_on_restart() {
+    fn defaults_to_circle_crimson_and_applies_each_choice_only_on_restart() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("icons");
         let running = AppIcon::load(path.clone());
-        assert_eq!(running.active.name, "Lime-Circle");
+        assert_eq!(running.active.name, "Crimson-Circle");
         assert_eq!(COLORS.len(), 12);
         for color in COLORS {
             running.save(color.name).unwrap();
-            assert_eq!(running.active.name, "Lime-Circle");
+            assert_eq!(running.active.name, "Crimson-Circle");
             let next = AppIcon::load(path.clone());
             assert_eq!(next.active.name, color.name);
             assert_eq!((next.image().width(), next.image().height()), (128, 128));
@@ -264,6 +264,6 @@ mod tests {
         assert!(running.save("../bad").is_err());
         assert_eq!(AppIcon::load(path.clone()).active.name, "Graphite");
         fs::write(path.join(CHOICE), "unknown").unwrap();
-        assert_eq!(AppIcon::load(path).active.name, "Lime-Circle");
+        assert_eq!(AppIcon::load(path).active.name, "Crimson-Circle");
     }
 }

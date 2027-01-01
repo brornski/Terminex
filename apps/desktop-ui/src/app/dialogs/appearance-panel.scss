@@ -354,3 +354,22 @@ figure {
   font-size: var(--ui-text-12);
   color: var(--text-secondary);
 }
+
+.icon-restart {
+  width: min(380px, calc(100vw - 32px));
+  margin: auto;
+  padding: 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: 0 16px 52px rgb(0 0 0 / 32%);
+
+  &::backdrop { background: rgb(0 0 0 / 48%); }
+  &[open] { display: grid; gap: 14px; }
+  .restart-heading { display: flex; align-items: center; gap: 12px; }
+  h3 { margin: 0; font-size: var(--ui-text-17); font-weight: 650; }
+  p { margin: 0; font-size: var(--ui-text-13); line-height: 1.55; color: var(--text-secondary); }
+  strong { color: var(--text); }
+  button { justify-self: end; min-width: 76px; }
+}

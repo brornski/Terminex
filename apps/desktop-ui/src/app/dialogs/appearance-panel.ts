@@ -1,5 +1,5 @@
 import { AppIconService } from '../core/services/app-icon.service';
-import { Component, computed, inject } from '@angular/core';
+import { afterRenderEffect, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
 import { registerTranslations } from '../core/i18n/i18n.service';
@@ -12,6 +12,7 @@ import {
   UI_FONT_SIZES,
 } from '../core/services/appearance-preferences.service';
 import { isTauriRuntime } from '../core/services/tauri-runtime';
+import { ModalFocusDirective } from '../shared/modal-focus.directive';
 import { IconComponent } from '../shared/icon/icon';
 import { TOP_BAR_ITEMS, TopBarService } from '../core/services/top-bar.service';
 import { TerminalFontService } from '../terminal/terminal-font.service';
@@ -27,7 +28,7 @@ registerTranslations({
     'appearance.default': 'Default',
     'appearance.workspaceAccent': 'Use custom workspace accent colors',
     'appearance.title': 'Appearance',
-    'appearance.search': 'appearance interface font text size typography theme color palette icon logo lime black night dark top bar buttons collapse',
+    'appearance.search': 'appearance interface font text size typography theme color palette icon logo red crimson lime circle square black night dark top bar buttons collapse',
     'appearance.family': 'Interface font',
     'appearance.defaultFont': 'Termexo default',
     'appearance.systemFont': 'System font',
@@ -150,12 +151,12 @@ registerTranslations({
 
 @Component({
   selector: 'app-appearance-panel',
-  imports: [FormsModule, IconComponent, TranslatePipe],
+  imports: [FormsModule, IconComponent, ModalFocusDirective, TranslatePipe],
   template: `
     <section aria-labelledby="appearance-title">
       <header>
         <h3 id="appearance-title">{{ 'appearance.title' | t }}</h3>
-        <button type="button" class="btn btn-ghost btn-sm" (click)="preferences.reset(); topBar.reset(); appIcon.reset()">
+        <button type="button" class="btn btn-ghost btn-sm" (click)="preferences.reset(); topBar.reset(); promptForRestart(appIcon.reset())">
           <app-icon name="refresh" [size]="14" />
           {{ 'appearance.reset' | t }}
         </button>
@@ -218,7 +219,7 @@ registerTranslations({
                 <label class="theme-card" [class.selected]="appIcon.selected() === icon.id">
                   <input type="radio" name="app-icon" [value]="icon.id"
                     [attr.aria-label]="appIcon.label(icon.id)"
-                    [checked]="appIcon.selected() === icon.id" (change)="appIcon.select(icon.id)" />
+                    [checked]="appIcon.selected() === icon.id" (change)="promptForRestart(appIcon.select(icon.id))" />
                   <img [src]="appIcon.path(icon.id)" width="40" height="40" alt="" />
                   <span>{{ icon.color }}</span>
                   @if (appIcon.selected() === icon.id) {
@@ -246,6 +247,28 @@ registerTranslations({
             <p role="alert">{{ appIcon.error() }}</p>
           }
         </fieldset>
+      }
+
+      @if (showRestartPrompt()) {
+        <dialog #iconRestart appModal class="icon-restart" role="alertdialog"
+          aria-labelledby="icon-restart-title" aria-describedby="icon-restart-message"
+          (dismissModal)="showRestartPrompt.set(false)" (cancel)="showRestartPrompt.set(false)">
+          <div class="restart-heading">
+            <img [src]="appIcon.path(appIcon.selected())" alt="" width="44" height="44" />
+            <h3 id="icon-restart-title">{{ appIcon.desktop ? 'Restart Terminex' : 'Reload the page' }}</h3>
+          </div>
+          <p id="icon-restart-message">
+            <strong>{{ appIcon.label(appIcon.selected()) }}</strong> is saved.
+            @if (appIcon.desktop) {
+              Fully exit Terminex and reopen it for the new icon to take effect.
+              Closing to the tray keeps Terminex running.
+            } @else {
+              Reload the page for the new icon to take effect.
+            }
+          </p>
+          <button type="button" class="btn btn-primary btn-sm" autofocus
+            (click)="showRestartPrompt.set(false)">Got it</button>
+        </dialog>
       }
 
       <fieldset class="theme-field top-bar-field" data-testid="top-bar-settings">
@@ -333,6 +356,8 @@ registerTranslations({
 export class AppearancePanelComponent {
   protected readonly preferences = inject(AppearancePreferencesService);
   protected readonly appIcon = inject(AppIconService);
+  protected readonly showRestartPrompt = signal(false);
+  private readonly iconRestart = viewChild<ElementRef<HTMLDialogElement>>('iconRestart');
   protected readonly topBar = inject(TopBarService);
   protected readonly topBarItems = TOP_BAR_ITEMS;
   protected readonly defaultTheme = DEFAULT_THEME;
@@ -355,7 +380,15 @@ export class AppearancePanelComponent {
     return names;
   });
 
+  protected async promptForRestart(saved: Promise<boolean>): Promise<void> {
+    if (await saved) this.showRestartPrompt.set(true);
+  }
+
   constructor() {
+    afterRenderEffect(() => {
+      const dialog = this.iconRestart()?.nativeElement;
+      if (dialog && !dialog.open) dialog.showModal();
+    });
     if (isTauriRuntime()) {
       void this.fonts.load();
     }
