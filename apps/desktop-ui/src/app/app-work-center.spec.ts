@@ -458,6 +458,22 @@ describe('desktop work center integration', () => {
     expect(state.workspaces()).toHaveLength(2);
   });
 
+  it('silences taskbar attention while Work Center is open and keeps the approval pending', () => {
+    const sync = vi.spyOn(app['desktopNotifications'], 'syncTaskbarAttention');
+    state.updateTerminalStatus('three', 'WAITING_APPROVAL');
+    TestBed.tick();
+    const approval = expect.arrayContaining([expect.objectContaining({
+      terminalId: 'three', status: 'WAITING_APPROVAL',
+    })]);
+    expect(sync).toHaveBeenLastCalledWith(approval, false);
+    app['toggleWorkCenter']();
+    TestBed.tick();
+    expect(sync).toHaveBeenLastCalledWith(approval, true);
+    app['toggleWorkCenter']();
+    TestBed.tick();
+    expect(sync).toHaveBeenLastCalledWith(approval, false);
+  });
+
   it('reopens the overview after selecting a notice from the bell without clearing other reminders', () => {
     state.updateTerminalStatus('three', 'WAITING_APPROVAL');
     state.updateTerminalStatus('four', 'COMPLETED');

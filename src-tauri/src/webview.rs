@@ -5,35 +5,124 @@
 
 use serde::Serialize;
 
-/// Match the main window and the HTML boot screen before WebView2 paints its first page.
+/// Default Tide surface for new profiles and windows without a saved appearance.
 pub const WORKBENCH_BACKGROUND: tauri::window::Color = tauri::window::Color(13, 21, 30, 255);
 
-// A hidden WebView2 suspends painting. Showing it at navigation completion then exposes
-// Chromium's empty dark surface before the first frame. Keep its original viewport
-// and renderer active just outside the navy client area until it has painted.
-#[cfg(windows)]
-struct FirstPage(std::sync::Once);
+#[cfg(any(windows, test))]
+fn parse_background(value: &str) -> Option<tauri::window::Color> {
+    let hex = value.strip_prefix('#')?;
+    if hex.len() != 6 || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    let rgb = u32::from_str_radix(hex, 16).ok()?;
+    Some(tauri::window::Color(
+        (rgb >> 16) as u8,
+        (rgb >> 8) as u8,
+        rgb as u8,
+        255,
+    ))
+}
 
 #[cfg(windows)]
-pub fn prepare_startup(app: &tauri::App) {
+struct FirstPage {
+    reveal: std::sync::Once,
+    awaiting_theme: std::sync::atomic::AtomicBool,
+    color: std::sync::Mutex<Option<tauri::window::Color>>,
+    path: std::path::PathBuf,
+}
+
+pub fn workbench_background(app: &tauri::AppHandle) -> tauri::window::Color {
+    #[cfg(windows)]
+    {
+        use tauri::Manager;
+        if let Some(first) = app.try_state::<FirstPage>() {
+            if let Ok(color) = first.color.lock() {
+                return color.unwrap_or(WORKBENCH_BACKGROUND);
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = app;
+    WORKBENCH_BACKGROUND
+}
+
+/// Build from the configured window after resolving its background, before the first native frame.
+#[cfg(windows)]
+pub fn prepare_startup(app: &tauri::App, directory: &std::path::Path) -> tauri::Result<()> {
     use tauri::Manager;
 
-    let Some(window) = app.get_webview_window("main") else {
-        return;
+    let Some(config) = app.config().app.windows.iter().find(|w| w.label == "main") else {
+        return Ok(());
     };
+    let path = directory.join("startup-color.txt");
+    let color = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|value| parse_background(value.trim()));
+    // On an upgrade the preference exists only in localStorage. Wait for the inline
+    // script to supply it once. Future launches can show the correct surface immediately.
+    let awaiting_theme = config.visible && color.is_none();
+    app.manage(FirstPage {
+        reveal: std::sync::Once::new(),
+        awaiting_theme: std::sync::atomic::AtomicBool::new(awaiting_theme),
+        color: std::sync::Mutex::new(color),
+        path,
+    });
+    let window = tauri::WebviewWindowBuilder::from_config(app.handle(), config)?
+        .background_color(color.unwrap_or(WORKBENCH_BACKGROUND))
+        .visible(config.visible && !awaiting_theme)
+        .build()?;
+    // A hidden WebView2 suspends painting. Move only the child outside the
+    // client area until its first real frame, preserving the window's bounds.
     let view: &tauri::Webview = window.as_ref();
-    // Move only the child webview, never the desktop window or its saved bounds.
     if let Err(error) = view.set_position(tauri::PhysicalPosition::new(-32768, 0)) {
         tracing::warn!(%error, "Could not stage the initial WebView2 page");
-        return;
     }
-    app.manage(FirstPage(std::sync::Once::new()));
-    // A stalled resource or failed navigation must never leave the retry UI hidden.
     let view = view.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_secs(5)).await;
         reveal_startup(&view);
     });
+    Ok(())
+}
+
+#[cfg(windows)]
+fn show_first_window(window: &tauri::Window, first: &FirstPage) {
+    use std::sync::atomic::Ordering;
+
+    if first.awaiting_theme.swap(false, Ordering::AcqRel) {
+        if let Err(error) = window.show() {
+            first.awaiting_theme.store(true, Ordering::Release);
+            tracing::warn!(%error, "Could not show the themed window");
+        }
+    }
+}
+
+/// Only the local main window updates the cache. Never expose a caller-selected path.
+#[tauri::command]
+pub fn set_startup_color(window: tauri::WebviewWindow, color: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use tauri::Manager;
+
+        if window.label() != "main" {
+            return Ok(());
+        }
+        let next = parse_background(&color).ok_or("Invalid startup color")?;
+        let first = window.state::<FirstPage>();
+        let mut saved = first.color.lock().map_err(|e| e.to_string())?;
+        if *saved != Some(next) {
+            if let Err(error) = window.set_background_color(Some(next)) {
+                tracing::warn!(%error, "Could not update the native background");
+            }
+            let view: &tauri::Webview = window.as_ref();
+            show_first_window(&view.window(), &first);
+            std::fs::write(&first.path, color).map_err(|e| e.to_string())?;
+            *saved = Some(next);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (window, color);
+    Ok(())
 }
 
 #[tauri::command]
@@ -50,7 +139,8 @@ fn reveal_startup(view: &tauri::Webview) {
 
     if view.label() == "main" {
         if let Some(first) = view.try_state::<FirstPage>() {
-            first.0.call_once(|| {
+            first.reveal.call_once(|| {
+                show_first_window(&view.window(), &first);
                 if let Err(error) = view.set_position(tauri::PhysicalPosition::new(0, 0)) {
                     tracing::warn!(%error, "Could not reveal the initial workbench page");
                 }
@@ -192,10 +282,21 @@ mod tests {
         assert_eq!(color, WORKBENCH_BACKGROUND);
         let html = include_str!("../../apps/desktop-ui/src/index.html");
         let css = format!("#{:02x}{:02x}{:02x}", color.0, color.1, color.2);
-        assert!(html.contains(&format!("background: {css};")));
+        assert!(html.contains(&format!("background: var(--surface-inset, {css});")));
         assert!(html.contains(&format!("var(--surface-inset, {css})")));
         assert_eq!(color.3, 255);
         assert!(color.0.max(color.1).max(color.2) < 48);
+    }
+
+    #[test]
+    fn startup_colors_are_opaque_rgb_and_malformed_cache_entries_are_ignored() {
+        use tauri::window::Color;
+        assert_eq!(parse_background("#000000"), Some(Color(0, 0, 0, 255)));
+        assert_eq!(parse_background("#171421"), Some(Color(23, 20, 33, 255)));
+        assert_eq!(parse_background("#0D151E"), Some(WORKBENCH_BACKGROUND));
+        for value in ["", "0d151e", "#ffffff00", "#+00000", "#zzz000", "#ffffff;"] {
+            assert_eq!(parse_background(value), None);
+        }
     }
 
     #[test]

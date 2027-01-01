@@ -14,6 +14,12 @@ Select **Connect accounts** on the welcome screen or open **Settings → Claude 
 
 The two preferences apply independently to new terminals. **Use CLI sign-in** switches back to an existing CLI session. **Manage key** lets you replace or remove a saved key. Running and restored terminals retain their selected profiles. **Login accounts** still manages isolated accounts.
 
+### Startup colors and taskbar alerts
+
+Choose **Settings → Appearance → Color theme** to set the startup background and loading screen. Windows uses the saved background for the first frame. On the first launch after upgrading, Terminex reads the existing selection before showing the window.
+
+New activity in the background can flash the Windows taskbar icon twice. Focusing Terminex or opening **Work Center** stops the flash. Approvals stay pending until you respond, and the same notice stays quiet when you switch away again.
+
 ### Choose how Terminex opens
 
 Go to **Settings → Appearance → Motion**. **Animation** eases panes, menus and notifications into view while terminals start in parallel. Choose **Snappy**, **Balanced** (the default) or **Gentle**, then use **Replay** to preview the timing. **Fast** shows everything immediately.

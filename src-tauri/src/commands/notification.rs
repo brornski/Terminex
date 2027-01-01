@@ -2,25 +2,23 @@ use tauri::AppHandle;
 
 use crate::notification;
 
-/// Keeps the taskbar flashing until the workbench has no unacknowledged terminal notices.
+/// Briefly signal new background activity. Never restart a flash on a focused window.
 #[tauri::command]
 pub fn set_taskbar_attention(window: tauri::Window, active: bool) -> Result<(), String> {
     #[cfg(windows)]
     {
         use windows::Win32::UI::WindowsAndMessaging::{
-            FlashWindowEx, FLASHWINFO, FLASHW_STOP, FLASHW_TIMER, FLASHW_TRAY,
+            FlashWindowEx, GetForegroundWindow, FLASHWINFO, FLASHW_STOP, FLASHW_TRAY,
         };
 
+        let hwnd = window.hwnd().map_err(|error| error.to_string())?;
+        // The user can switch back between the frontend event and this queued request.
+        let flash = active && unsafe { GetForegroundWindow() } != hwnd;
         let info = FLASHWINFO {
             cbSize: std::mem::size_of::<FLASHWINFO>() as u32,
-            hwnd: window.hwnd().map_err(|error| error.to_string())?,
-            // TIMERNOFG stops as soon as the window is activated, before the notice is handled.
-            dwFlags: if active {
-                FLASHW_TRAY | FLASHW_TIMER
-            } else {
-                FLASHW_STOP
-            },
-            uCount: 0,
+            hwnd,
+            dwFlags: if flash { FLASHW_TRAY } else { FLASHW_STOP },
+            uCount: if flash { 2 } else { 0 },
             dwTimeout: 0,
         };
         // The return value reports the previous active state, not whether the call succeeded.

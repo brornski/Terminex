@@ -1,9 +1,9 @@
-import { inject, Injectable, InjectionToken } from '@angular/core';
+import { DestroyRef, inject, Injectable, InjectionToken } from '@angular/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
 import { message } from '@tauri-apps/plugin-dialog';
 
-import { createDesktopNotification, GlobalTerminalNotice } from '../models/terminal-notifications';
+import { createDesktopNotification, globalNoticeKey, GlobalTerminalNotice } from '../models/terminal-notifications';
 import { I18nService } from '../i18n/i18n.service';
 import { invoke } from './backend-bridge';
 import { hasBackend, isTauriRuntime } from './tauri-runtime';
@@ -22,40 +22,60 @@ export class DesktopNotificationService {
   private readonly appWindow = inject(DESKTOP_NOTIFICATION_WINDOW);
   private readonly dialogFallback = inject(DESKTOP_NOTIFICATION_DIALOG_FALLBACK);
   private permissionPromise?: Promise<boolean>;
-  private taskbarAttention: boolean | null = null;
+  private focused = document.hasFocus();
+  private observed: Set<string> | null = null;
+  private readonly flashing = new Set<string>();
   private attentionQueue: Promise<void> = Promise.resolve();
 
   constructor() {
     const appWindow = this.appWindow;
-    if (!appWindow) {
+    if (!appWindow) return;
+    const unlisten = appWindow.onFocusChanged(({ payload: focused }) => {
+      this.focused = focused;
+      if (focused) this.stopFlashing();
+    }).catch(() => undefined);
+    inject(DestroyRef).onDestroy(() => void unlisten.then(dispose => dispose?.()));
+  }
+
+  /** A flash points to new background activity. Viewing it never confirms a terminal action. */
+  syncTaskbarAttention(notices: readonly GlobalTerminalNotice[], viewing = false): void {
+    if (!this.appWindow) return;
+    const current = new Set(notices.map(globalNoticeKey));
+    const previous = this.observed;
+    this.observed = current;
+    if (!previous || viewing || this.focused) {
+      this.stopFlashing();
       return;
     }
 
-    void appWindow
-      .onFocusChanged(({ payload: focused }) => {
-        if (focused && this.taskbarAttention) {
-          // Activating the window does not acknowledge its pending messages.
-          this.enqueueTaskbarAttention(true);
-        }
-      })
-      .catch(() => undefined);
+    const fresh = [...current].filter(key => !previous.has(key));
+    const wasFlashing = this.flashing.size > 0;
+    for (const key of this.flashing) {
+      if (!current.has(key)) this.flashing.delete(key);
+    }
+    if (fresh.length) {
+      for (const key of fresh) this.flashing.add(key);
+      this.enqueueTaskbarAttention(true, fresh);
+    } else if (wasFlashing && !this.flashing.size) {
+      this.enqueueTaskbarAttention(false);
+    }
   }
 
-  /** Includes completions until explicitly confirmed, independently of toast permissions. */
-  syncTaskbarAttention(notices: readonly GlobalTerminalNotice[]): void {
-    if (!this.appWindow) return;
-    const active = notices.length > 0;
-    if (this.taskbarAttention === active) return;
-    this.taskbarAttention = active;
-    this.enqueueTaskbarAttention(active);
+  private stopFlashing(): void {
+    if (this.flashing.size) {
+      this.flashing.clear();
+      this.enqueueTaskbarAttention(false);
+    }
   }
 
-  private enqueueTaskbarAttention(active: boolean): void {
-    // Start/stop requests must reach the native window in order, even during rapid status changes.
+  private enqueueTaskbarAttention(active: boolean, fresh: string[] = []): void {
+    // A focus event can arrive while the native start request is in flight.
     this.attentionQueue = this.attentionQueue
       .then(() => invoke<void>('set_taskbar_attention', { active }))
       .catch((error: unknown) => {
-        if (this.taskbarAttention === active) this.taskbarAttention = null;
+        for (const key of fresh) {
+          if (this.flashing.delete(key)) this.observed?.delete(key);
+        }
         console.warn('Unable to update taskbar attention', error);
       });
   }
@@ -118,7 +138,7 @@ export class DesktopNotificationService {
     }
 
     try {
-      // 走自有命令而非通知插件：插件会丢弃投递结果，失败时无法降级
+      // Propagate delivery errors so Windows can fall back to the in-app dialog.
       await invoke('show_desktop_notification', { title, body });
     } catch (error) {
       // Unix sessions without a notification daemon retain in-app notices without modal dialogs.
@@ -127,12 +147,12 @@ export class DesktopNotificationService {
     }
   }
 
-  /** 使用系统对话框作为 Toast 通知的降级方案 */
+  /** Fall back to the system dialog if toast delivery fails. */
   private async showDialogFallback(title: string, body: string): Promise<void> {
     try {
       await message(`${title}\n\n${body}`, { title: 'Terminex', kind: 'info' });
     } catch {
-      // 对话框也失败时静默忽略——in-app 通知仍然可用
+      // In-app notices remain available if the dialog also fails.
     }
   }
 

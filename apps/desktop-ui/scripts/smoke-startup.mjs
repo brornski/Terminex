@@ -34,7 +34,11 @@ try {
     if (location.search !== '?paint-probe') return;
     Object.defineProperty(navigator, 'platform', { value: 'Win32' });
     window.__TAURI_INTERNALS__ = {
-      invoke: async (name) => {
+      invoke: async (name, args) => {
+        if (name === 'set_startup_color') {
+          window.startupColor = args.color;
+          return;
+        }
         window.probe = { name, painted: performance.getEntriesByName('first-contentful-paint').length > 0 };
       },
     };
@@ -43,6 +47,30 @@ try {
   await page.waitForFunction(() => window.probe);
   assert.deepEqual(await page.evaluate(() => window.probe), { name: 'startup_painted', painted: true });
   assert.equal(await start.evaluate(el => el.hasAttribute('data-awaiting-paint')), false);
+  // Compare the inline palette with the real app, including the pre-upgrade
+  // case where only localStorage knows the theme and the bundles are offline.
+  const palette = () => page.evaluate(() => {
+    const style = getComputedStyle(document.documentElement);
+    return ['--surface-inset', '--surface-raised', '--accent', '--text'].map(key => style.getPropertyValue(key).trim());
+  });
+  for (const theme of ['tide', 'amber', 'iris', 'pine', 'black', 'constructor']) {
+    await page.evaluate(theme => localStorage.setItem('termexo.appearance',
+      JSON.stringify({ theme, useWorkspaceAccent: false })), theme);
+    await page.goto(url + '?paint-probe');
+    await page.waitForFunction(() => window.probe);
+    const boot = await palette();
+    if (theme === 'constructor') assert.equal(boot[0], '#0d151e');
+    assert.equal(await page.evaluate(() => window.startupColor), boot[0]);
+    assert.equal(await page.locator('meta[name="theme-color"]').getAttribute('content'), boot[0]);
+    assert.equal(await start.evaluate(el => getComputedStyle(el).backgroundColor),
+      await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor));
+    mode = 'normal';
+    await page.goto(url);
+    await shell.waitFor();
+    assert.deepEqual(await palette(), boot, theme);
+    mode = 'slow';
+  }
+  await page.evaluate(() => localStorage.removeItem('termexo.appearance'));
   await page.clock.install();
   await page.goto(url);
   await start.waitFor();
@@ -118,7 +146,7 @@ try {
   assert.equal(await page.locator('html').getAttribute('data-motion'), 'fast');
   assert.deepEqual(await page.evaluate(() => window.reveals), []);
   assert.deepEqual(await notificationEffects(), []);
-  console.log('Passed Windows paint handoff, notifications, dark startup, slow load, saved icon, reduced motion, transparent widget, failure, retry, Animation and Fast.');
+  console.log('Passed startup palettes, Windows paint handoff, notifications, dark startup, slow load, saved icon, reduced motion, transparent widget, failure, retry, Animation and Fast.');
 } finally {
   await browser.close();
 }

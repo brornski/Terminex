@@ -38,7 +38,7 @@ const notice = (
   status,
 });
 
-describe('DesktopNotificationService persistent taskbar attention', () => {
+describe('DesktopNotificationService background taskbar attention', () => {
   let service: DesktopNotificationService;
 
   beforeEach(() => {
@@ -66,7 +66,24 @@ describe('DesktopNotificationService persistent taskbar attention', () => {
       .filter(([command]) => command === 'set_taskbar_attention')
       .map(([command, args]) => [command, args]);
 
-  it('keeps completion messages flashing until confirmed, without downgrading for the toast', async () => {
+  const inBackground = () => {
+    native.focusChanged?.({ payload: false });
+    service.syncTaskbarAttention([]);
+  };
+
+  it('leaves restored notices and activity in the foreground quiet', async () => {
+    native.focusChanged?.({ payload: false });
+    service.syncTaskbarAttention([notice('WAITING_APPROVAL')]);
+    native.focusChanged?.({ payload: true });
+    service.syncTaskbarAttention([notice('COMPLETED')]);
+    native.focusChanged?.({ payload: false });
+    service.syncTaskbarAttention([notice('COMPLETED')]);
+    await settle();
+    expect(attentionCalls()).toEqual([]);
+  });
+
+  it('signals a new completion once, independently of the desktop toast', async () => {
+    inBackground();
     const completed = [notice('COMPLETED')];
     service.syncTaskbarAttention(completed);
     await settle();
@@ -81,7 +98,8 @@ describe('DesktopNotificationService persistent taskbar attention', () => {
     expect(attentionCalls().at(-1)).toEqual(['set_taskbar_attention', { active: false }]);
   });
 
-  it('continues while any terminal still needs confirmation', async () => {
+  it('keeps a single request for a batch and cancels when all its entries resolve', async () => {
+    inBackground();
     service.syncTaskbarAttention([notice('WAITING_APPROVAL'), notice('COMPLETED', 'terminal-2')]);
     await settle();
     service.syncTaskbarAttention([notice('COMPLETED', 'terminal-2')]);
@@ -92,21 +110,45 @@ describe('DesktopNotificationService persistent taskbar attention', () => {
     expect(attentionCalls().at(-1)).toEqual(['set_taskbar_attention', { active: false }]);
   });
 
-  it('reasserts pending attention on focus instead of treating focus as confirmation', async () => {
-    service.syncTaskbarAttention([notice('WAITING_INPUT')]);
+  it('stops on focus and does not restart when the same notices are still pending', async () => {
+    inBackground();
+    const waiting = [notice('WAITING_INPUT')];
+    service.syncTaskbarAttention(waiting);
     await settle();
     native.focusChanged?.({ payload: true });
     await settle();
-    expect(attentionCalls().map(([, args]) => args)).toEqual([{ active: true }, { active: true }]);
-    service.syncTaskbarAttention([]);
+    expect(attentionCalls().map(([, args]) => args)).toEqual([{ active: true }, { active: false }]);
+    native.focusChanged?.({ payload: false });
+    service.syncTaskbarAttention(waiting);
     await settle();
-    native.focusChanged?.({ payload: true });
+    expect(attentionCalls()).toHaveLength(2);
+    service.syncTaskbarAttention([{ ...waiting[0], occurrence: 2 }]);
     await settle();
-    expect(attentionCalls()).toHaveLength(3);
-    expect(native.requestUserAttention).not.toHaveBeenCalled();
+    expect(attentionCalls().map(([, args]) => args)).toEqual([
+      { active: true }, { active: false }, { active: true },
+    ]);
+  });
+
+  it('opening Work Center silences the batch without clearing pending approvals', async () => {
+    inBackground();
+    const waiting = Object.freeze([Object.freeze(notice('WAITING_APPROVAL'))]);
+    service.syncTaskbarAttention(waiting);
+    await settle();
+    service.syncTaskbarAttention(waiting, true);
+    await settle();
+    const updated = [...waiting, notice('FAILED', 'other')];
+    service.syncTaskbarAttention(updated, true);
+    service.syncTaskbarAttention(updated, false);
+    await settle();
+    expect(waiting[0].status).toBe('WAITING_APPROVAL');
+    expect(attentionCalls().map(([, args]) => args)).toEqual([{ active: true }, { active: false }]);
+    service.syncTaskbarAttention([...updated, notice('COMPLETED', 'new')]);
+    await settle();
+    expect(attentionCalls().at(-1)).toEqual(['set_taskbar_attention', { active: true }]);
   });
 
   it('serializes a quick confirmation after a pending start request', async () => {
+    inBackground();
     let finish!: () => void;
     native.invoke.mockReturnValueOnce(
       new Promise<void>((resolve) => {
@@ -123,6 +165,7 @@ describe('DesktopNotificationService persistent taskbar attention', () => {
   });
 
   it('retries a failed native request when the pending notices are synchronized again', async () => {
+    inBackground();
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     native.invoke.mockRejectedValueOnce(new Error('Window temporarily unavailable'));
     service.syncTaskbarAttention([notice('COMPLETED')]);

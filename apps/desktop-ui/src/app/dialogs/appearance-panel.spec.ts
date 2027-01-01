@@ -13,6 +13,39 @@ afterEach(() => {
   else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
 });
 
+it('keeps the Windows startup surface in sync with Appearance changes and reset', async () => {
+  const meta = document.createElement('meta');
+  meta.name = 'theme-color';
+  meta.content = '#0d151e';
+  document.head.append(meta);
+  const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('Win32');
+  try {
+    const invoke = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+    const appearance = TestBed.inject(AppearancePreferencesService);
+    appearance.setTheme('pine');
+    expect(meta.content).toBe('#101a15');
+    appearance.setMotion('fast');
+    appearance.setTheme('black');
+    expect(meta.content).toBe('#000000');
+    window.dispatchEvent(new StorageEvent('storage', {
+      key: 'termexo.appearance', newValue: JSON.stringify({ theme: 'iris' }), storageArea: localStorage,
+    }));
+    appearance.reset();
+    await Promise.resolve();
+    expect(invoke.mock.calls.map(([name, args]) => [name, args.color])).toEqual([
+      ['set_startup_color', '#101a15'],
+      ['set_startup_color', '#000000'],
+      ['set_startup_color', '#171421'],
+      ['set_startup_color', '#0d151e'],
+    ]);
+    expect(meta.content).toBe('#0d151e');
+  } finally {
+    meta.remove();
+    platform.mockRestore();
+  }
+});
+
 it('adds balanced animation to existing themes and remembers the speed across mode changes', () => {
   localStorage.setItem('termexo.appearance', JSON.stringify({ theme: 'iris', size: 14 }));
   const fixture = TestBed.createComponent(AppearancePanelComponent);

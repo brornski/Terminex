@@ -1641,9 +1641,7 @@ export class App {
     }
     effect(() => {
       if (!this.workspacesLoaded()) return;
-      // The full list owns taskbar attention: opening the window or dismissing a banner does not
-      // confirm a completion or answer an approval. Status changes and explicit clearing do.
-      this.desktopNotifications.syncTaskbarAttention(this.globalTerminalNotices());
+      this.desktopNotifications.syncTaskbarAttention(this.globalTerminalNotices(), this.globalNoticeOpen());
     });
     effect(() => {
       if (!this.workspacesLoaded()) {

@@ -7,6 +7,8 @@ import {
   THEME_PRESETS,
   type ThemeId,
 } from '../models/theme-palette';
+import { invoke } from './backend-bridge';
+import { isTauriRuntime } from './tauri-runtime';
 
 export const UI_FONT_SIZES = [12, 13, 14, 15, 16] as const;
 export const SYSTEM_UI_FONT = 'system-ui';
@@ -150,6 +152,16 @@ export class AppearancePreferencesService {
 
   private apply(value: AppearancePreferences): void {
     this.preferences.set(value);
+    const color = THEME_PRESETS[value.theme].inset;
+    const meta = this.document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta && meta.content !== color) {
+      meta.content = color;
+      if (isTauriRuntime() && navigator.platform.startsWith('Win')) {
+        void invoke('set_startup_color', { color }).catch(error => {
+          console.warn('Could not save the startup color', error);
+        });
+      }
+    }
     const root = this.document.documentElement;
     root.dataset['motion'] = value.motion;
     root.style.setProperty('--motion-duration', this.duration() + 'ms');
