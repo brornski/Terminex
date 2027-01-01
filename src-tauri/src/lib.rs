@@ -154,6 +154,10 @@ pub fn run() {
         builder
     };
 
+    // Start idle system shells alongside WebView2, only in the primary instance.
+    #[cfg(windows)]
+    let builder = builder.plugin(pty::windows_startup::plugin());
+
     builder
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_notification::init())

@@ -4,12 +4,12 @@ import { TERMINAL_STATUS_META, type TerminalSession, type Workspace } from '../m
 
 export type TerminalRestoreMode = 'batch' | 'on-demand';
 const MODE_KEY = 'termexo.terminalRestoreMode';
-const MAX_STARTS = 2;
+const BACKGROUND_SLOTS = 2;
+const VISIBLE_SLOTS = 4;
 const WAITING_META = { tone: 'neutral', labelKey: 'restore.waiting', pulse: false } as const;
 // Creating a PTY only starts the shell. Leave time for its CLI and tools to start as well.
 export const RESTORE_INTERVAL_MS = 2_000;
-// Once the previous pane has replayed, the next visible pane can start sooner.
-// Hidden tabs and a slow launch still get the full interval.
+// A larger grid fills its remaining panes gradually after the first four starts.
 export const VISIBLE_RESTORE_INTERVAL_MS = 300;
 
 type RestoreItem = {
@@ -42,6 +42,7 @@ export class TerminalRestoreService {
   private activeId: string | null = null;
   private visible = new Set<string>();
   private candidates: TerminalSession[] = [];
+  private visibleStarts = 0;
   private lastStart = -Infinity;
   private timer?: number;
 
@@ -65,6 +66,7 @@ export class TerminalRestoreService {
   }
 
   begin(terminals: TerminalSession[], prepare: PrepareTerminal): void {
+    this.visibleStarts = 0;
     this.prepare = prepare;
     this.pending.set(new Map(terminals.map(t => [
       t.id, { revision: t.runtimeRevision ?? 0, state: 'waiting' },
@@ -135,22 +137,26 @@ export class TerminalRestoreService {
       this.prepare = undefined;
       return;
     }
-    if (!this.prepare || this.destroyRef.destroyed || this.starting.size >= MAX_STARTS) return;
+    if (!this.prepare || this.destroyRef.destroyed) return;
     const waiting = this.candidates.filter(t => this.state(t) === 'waiting');
     const selected = waiting.find(t => t.id === this.activeId);
     const next = selected ?? waiting.find(t => this.visible.has(t.id)) ??
       (this.mode() === 'batch' ? waiting[0] : undefined);
     if (!next) return;
 
-    // The selected tab jumps the timer. Other visible panes precede hidden tabs, even when
-    // a large grid is restored. Never catch up missed intervals in a burst after suspension.
-    const interval = this.visible.has(next.id) && this.starting.size === 0
-      ? VISIBLE_RESTORE_INTERVAL_MS : RESTORE_INTERVAL_MS;
+    // Fill the initial grid together. Keep the lower limit for single tabs and
+    // background work, even while the first four panes are still replaying.
+    const visible = this.visible.has(next.id);
+    const slots = visible ? Math.min(VISIBLE_SLOTS, Math.max(BACKGROUND_SLOTS, this.visible.size)) : BACKGROUND_SLOTS;
+    if (this.starting.size >= slots) return;
+    const interval = !visible ? RESTORE_INTERVAL_MS
+      : this.visibleStarts < VISIBLE_SLOTS ? 0 : VISIBLE_RESTORE_INTERVAL_MS;
     const delay = this.lastStart + interval - performance.now();
     if (!selected && delay > 0) {
       this.timer = window.setTimeout(() => this.pump(), Math.ceil(delay));
       return;
     }
+    if (visible) ++this.visibleStarts;
     this.lastStart = performance.now();
     const item: RestoreItem = { revision: next.runtimeRevision ?? 0, state: 'preparing' };
     this.starting.set(next.id, item);

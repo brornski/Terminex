@@ -8,6 +8,8 @@ mod startup_cursor;
 mod unix_lifecycle;
 #[cfg(windows)]
 mod windows_lifecycle;
+#[cfg(all(windows, feature = "desktop"))]
+pub(crate) mod windows_startup;
 
 use std::collections::{HashMap, VecDeque};
 use std::io::{Read, Write};
@@ -793,6 +795,66 @@ fn should_resize_pty(applied: Option<TerminalViewport>, next: TerminalViewport) 
     applied != Some(next)
 }
 
+/// The Windows job must be dropped before the master, even for an unused shell.
+struct SpawnedPty {
+    #[cfg(windows)]
+    job: windows_lifecycle::ProcessJob,
+    master: Box<dyn MasterPty + Send>,
+    child: Box<dyn Child + Send + Sync>,
+}
+
+impl SpawnedPty {
+    fn open(
+        size: PtySize,
+        command: CommandBuilder,
+        #[cfg(windows)] job: windows_lifecycle::ProcessJob,
+    ) -> Result<Self, PtyError> {
+        let pair = native_pty_system()
+            .openpty(size)
+            .map_err(|error| PtyError::Open(error.to_string()))?;
+        let child = pair
+            .slave
+            .spawn_command(command)
+            .map_err(|error| PtyError::Spawn(error.to_string()))?;
+        #[cfg(windows)]
+        {
+            let attached = child
+                .as_raw_handle()
+                .ok_or_else(|| {
+                    std::io::Error::other("the terminal shell did not provide a process handle")
+                })
+                .and_then(|process| job.attach(process));
+            if let Err(error) = attached {
+                let _ = child.clone_killer().kill();
+                return Err(PtyError::Spawn(error.to_string()));
+            }
+        }
+        Ok(Self {
+            #[cfg(windows)]
+            job,
+            master: pair.master,
+            child,
+        })
+    }
+
+    fn streams(&self) -> Result<PtyStreams, PtyError> {
+        let reader = self
+            .master
+            .try_clone_reader()
+            .map_err(|error| PtyError::Backend(error.to_string()))?;
+        let writer = self
+            .master
+            .take_writer()
+            .map_err(|error| PtyError::Backend(error.to_string()))?;
+        Ok(PtyStreams { reader, writer })
+    }
+}
+
+struct PtyStreams {
+    reader: Box<dyn Read + Send>,
+    writer: Box<dyn Write + Send>,
+}
+
 pub struct PtyManager {
     sessions: Mutex<HashMap<String, PtyProcess>>,
     /// Kept apart from the sessions: a terminal is drawn in its colours before its process starts,
@@ -903,14 +965,12 @@ impl PtyManager {
             return Ok(false);
         }
 
-        let pair = native_pty_system()
-            .openpty(PtySize {
-                rows: request.rows.max(1),
-                cols: request.cols.max(1),
-                pixel_width: 0,
-                pixel_height: 0,
-            })
-            .map_err(|error| PtyError::Open(error.to_string()))?;
+        let size = PtySize {
+            rows: request.rows.max(1),
+            cols: request.cols.max(1),
+            pixel_width: 0,
+            pixel_height: 0,
+        };
 
         let shell = crate::platform::resolve_shell(&request.shell);
         let mut command = CommandBuilder::new(&shell);
@@ -939,52 +999,50 @@ impl PtyManager {
         });
         #[cfg(windows)]
         let hidden_command = agent_command.as_deref().or(hidden_command);
-        #[cfg(windows)]
-        let mut job =
-            windows_lifecycle::ProcessJob::new(hidden_command.is_some() && is_powershell(&shell))
-                .map_err(PtyError::Spawn)?;
-        #[cfg(windows)]
-        let gated_command = hidden_command.and_then(|command| {
-            let codex = request.agent_type.as_deref() == Some("codex") && !request.account_login;
-            job.gate_command(command, codex)
-        });
-        #[cfg(windows)]
-        let hidden_command = gated_command.as_deref().or(hidden_command);
-        let command_started_without_echo = configure_shell(&mut command, &shell, hidden_command);
-        #[cfg(unix)]
-        if let Some(bins) = &managed_bins {
-            restore_managed_bins(&mut command, &shell, bins);
-        }
-
-        let child = pair
-            .slave
-            .spawn_command(command)
-            .map_err(|error| PtyError::Spawn(error.to_string()))?;
+        #[cfg(all(windows, feature = "desktop"))]
+        let prepared = windows_startup::take(&app, &request, &command, hidden_command, size);
+        #[cfg(not(all(windows, feature = "desktop")))]
+        let prepared: Option<(SpawnedPty, PtyStreams)> = None;
+        let (pty, streams, command_started_without_echo) = if let Some((pty, streams)) = prepared {
+            (pty, streams, hidden_command.is_some())
+        } else {
+            #[cfg(windows)]
+            let mut job = windows_lifecycle::ProcessJob::new(
+                hidden_command.is_some() && is_powershell(&shell),
+            )
+            .map_err(PtyError::Spawn)?;
+            #[cfg(windows)]
+            let gated_command = hidden_command.and_then(|command| {
+                let codex =
+                    request.agent_type.as_deref() == Some("codex") && !request.account_login;
+                job.gate_command(command, codex)
+            });
+            #[cfg(windows)]
+            let hidden_command = gated_command.as_deref().or(hidden_command);
+            let hidden = configure_shell(&mut command, &shell, hidden_command);
+            #[cfg(unix)]
+            if let Some(bins) = &managed_bins {
+                restore_managed_bins(&mut command, &shell, bins);
+            }
+            let pty = SpawnedPty::open(
+                size,
+                command,
+                #[cfg(windows)]
+                job,
+            )?;
+            let streams = pty.streams()?;
+            (pty, streams, hidden)
+        };
+        let SpawnedPty {
+            #[cfg(windows)]
+            job,
+            master,
+            child,
+        } = pty;
+        let PtyStreams { reader, mut writer } = streams;
+        let killer = child.clone_killer();
         #[cfg(unix)]
         let session_leader = child.process_id().map(|pid| Arc::new(AtomicU32::new(pid)));
-        #[cfg(windows)]
-        {
-            let attached = child
-                .as_raw_handle()
-                .ok_or_else(|| {
-                    std::io::Error::other("the terminal shell did not provide a process handle")
-                })
-                .and_then(|process| job.attach(process));
-            if let Err(error) = attached {
-                let _ = child.clone_killer().kill();
-                return Err(PtyError::Spawn(error.to_string()));
-            }
-        }
-        drop(pair.slave);
-        let killer = child.clone_killer();
-        let reader = pair
-            .master
-            .try_clone_reader()
-            .map_err(|error| PtyError::Backend(error.to_string()))?;
-        let mut writer = pair
-            .master
-            .take_writer()
-            .map_err(|error| PtyError::Backend(error.to_string()))?;
         #[cfg(windows)]
         job.release_startup()?;
 
@@ -1032,7 +1090,7 @@ impl PtyManager {
                 #[cfg(unix)]
                 session_leader,
                 writer,
-                master: pair.master,
+                master,
                 killer,
                 stop_requested,
                 runtime_revision: request.runtime_revision,

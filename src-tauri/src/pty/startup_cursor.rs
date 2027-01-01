@@ -11,7 +11,7 @@ pub(super) struct StartupCursor {
     pending: Vec<u8>,
     restored: bool,
     expect_attributes: bool,
-    done: bool,
+    pub(super) done: bool,
 }
 
 impl StartupCursor {

@@ -38,18 +38,19 @@ describe('desktop terminal restoration', () => {
 
   it('restores the selected tab first, then visible panes and spaces out every background start', async () => {
     restore.update(workspaces, first, ['a7', 'a12'], 'a12');
-    expect(admissions()).toEqual(['a12']);
+    expect(admissions()).toEqual(['a12', 'a7']);
     await vi.advanceTimersByTimeAsync(RESTORE_INTERVAL_MS - 1);
     expect(restore.state(first.terminals[12])).toBeUndefined();
     expect(restore.state(first.terminals[0])).toBe('waiting');
     expect(restore.statusMeta(first.terminals[0])).toMatchObject({ tone: 'neutral', labelKey: 'restore.waiting' });
     expect(restore.inactive(first.terminals[0])).toBe(true);
     expect(restore.inactive(first.terminals[12])).toBe(false);
-    expect(admissions()).toEqual(['a12']);
-    restore.settled('a12', 3);
-    await vi.advanceTimersByTimeAsync(1);
     expect(admissions()).toEqual(['a12', 'a7']);
-    for (let i = 2; i < 14; ++i) {
+    restore.settled('a12', 3);
+    restore.settled('a7', 3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(admissions()).toEqual(['a12', 'a7', 'a0']);
+    for (let i = 3; i < 14; ++i) {
       restore.settled(admissions().at(-1)!, 3);
       await vi.advanceTimersByTimeAsync(RESTORE_INTERVAL_MS);
       expect(admissions()).toHaveLength(i + 1);
@@ -58,25 +59,29 @@ describe('desktop terminal restoration', () => {
     expect(restore.state(second.terminals[0])).toBe('waiting');
   });
 
-  it('accelerates visible panes after replay and keeps hidden tabs spaced out', async () => {
-    restore.update(workspaces, first, ['a0', 'a1', 'a2'], 'a0');
-    await vi.advanceTimersByTimeAsync(1);
-    restore.settled('a0', 3);
-    await vi.advanceTimersByTimeAsync(VISIBLE_RESTORE_INTERVAL_MS - 2);
-    expect(admissions()).toEqual(['a0']);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(admissions()).toEqual(['a0', 'a1']);
-    // A slow replay retains its slot and does not trigger a burst when the timer fires.
-    await vi.advanceTimersByTimeAsync(VISIBLE_RESTORE_INTERVAL_MS + 10);
-    expect(admissions()).toHaveLength(2);
-    restore.settled('a1', 3);
+  it('starts four visible panes in the same turn, selected first, and leaves hidden tabs alone', async () => {
+    const ids = ['a2', 'a4', 'a6', 'a8'];
+    restore.update(workspaces, first, ids, 'a6');
+    expect(admissions()).toEqual(['a6', 'a2', 'a4', 'a8']);
+    restore.update(workspaces, first, ids, 'a6');
     await vi.advanceTimersByTimeAsync(0);
-    expect(admissions()).toEqual(['a0', 'a1', 'a2']);
-    restore.settled('a2', 3);
+    for (const id of ids) restore.settled(id, 3);
     await vi.advanceTimersByTimeAsync(RESTORE_INTERVAL_MS - 1);
-    expect(admissions()).toHaveLength(3);
+    expect(admissions()).toHaveLength(4);
     await vi.advanceTimersByTimeAsync(1);
+    expect(admissions()).toEqual(['a6', 'a2', 'a4', 'a8', 'a0']);
+  });
+
+  it('caps a large grid at four in flight and spaces the remaining visible starts', async () => {
+    restore.update(workspaces, first, ['a0', 'a1', 'a2', 'a3', 'a4', 'a5'], 'a0');
+    await vi.advanceTimersByTimeAsync(VISIBLE_RESTORE_INTERVAL_MS * 2);
     expect(admissions()).toEqual(['a0', 'a1', 'a2', 'a3']);
+    restore.settled('a1', 3);
+    restore.settled('a0', 3);
+    await vi.advanceTimersByTimeAsync(VISIBLE_RESTORE_INTERVAL_MS - 1);
+    expect(admissions()).toHaveLength(5);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(admissions()).toEqual(['a0', 'a1', 'a2', 'a3', 'a4', 'a5']);
   });
 
   it('reserves at most two slots through the first PTY replay and promotes a tab selected mid-flight', async () => {

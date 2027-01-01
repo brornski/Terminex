@@ -151,6 +151,7 @@ import { createTerminalTheme } from './terminal-theme';
 import { AppearancePreferencesService } from '../core/services/appearance-preferences.service';
 import { decayInertia, TerminalTouchScroller } from './terminal-touch-scroll';
 import { installWebKitIme } from './terminal-webkit-ime';
+import { primeTerminalWidths } from './terminal-widths';
 import { installWindowsIme } from './terminal-windows-ime';
 import { readActivity, readFinished, screenLines, type TerminalReport } from './terminal-activity';
 
@@ -176,6 +177,9 @@ const MOBILE_VIEWPORT_OCCLUSION_PX = 100;
 const REMOTE_REPLAY_CHUNK_CHARS = 24 * 1024;
 /** Delay before compiling WebGL shaders so the first visible paint settles without main-thread jank. */
 const GPU_RENDERER_DEFER_MS = 180;
+// Windows compiles a separate shader program for each terminal. Give the
+// first prompts time to paint and leave a frame between renderer switches.
+let windowsGpuQueue = Promise.resolve();
 /** Bottom rows in Codex CLI occupied by the composer, quota notice and status bar, which ignore wheel reports. */
 const CODEX_COMPOSER_AVOID_ROWS = 9;
 
@@ -325,7 +329,6 @@ export class TerminalPanelComponent implements AfterViewInit {
   private agentPastePending = false;
   private retryAfterReconnect = false;
   protected readonly startupVisible = signal(false);
-  private startupShownAt = 0;
   private startupTimer?: number;
   private readonly viewReady = signal(false);
   private attachedRevision: number | null = null;
@@ -905,9 +908,20 @@ export class TerminalPanelComponent implements AfterViewInit {
         return;
       }
       this.zone.runOutsideAngular(() => {
-        void this.enableGpuRenderer();
+        if (!this.windowsDesktop) {
+          void this.enableGpuRenderer();
+          return;
+        }
+        windowsGpuQueue = windowsGpuQueue.then(async () => {
+          if (this.destroyRef.destroyed || !this.visible()) {
+            this.gpuRendererScheduled = false;
+            return;
+          }
+          await this.enableGpuRenderer();
+          await new Promise<void>(resolve => window.setTimeout(resolve, 100));
+        });
       });
-    }, GPU_RENDERER_DEFER_MS);
+    }, this.windowsDesktop ? 900 : GPU_RENDERER_DEFER_MS);
   }
 
   /**
@@ -1258,7 +1272,6 @@ export class TerminalPanelComponent implements AfterViewInit {
         );
       }
       if (this.session().status === 'STARTING') {
-        this.startupShownAt = performance.now();
         this.startupVisible.set(true);
         this.startupTimer = window.setTimeout(() => this.startupVisible.set(false), 8_000);
       }
@@ -1271,6 +1284,9 @@ export class TerminalPanelComponent implements AfterViewInit {
       );
       startingProcess = false;
       if (this.destroyRef.destroyed) return;
+      if (this.windowsDesktop && this.visible() && !this.webglAddon) {
+        primeTerminalWidths(this.terminal);
+      }
       this.attachedRevision = runtimeRevision;
       this.runtimeAttached.emit({ terminalId: this.session().id, runtimeRevision });
       this.runtimeReady = true;
@@ -2541,8 +2557,8 @@ export class TerminalPanelComponent implements AfterViewInit {
   private handleOutput(data: string, replayed = false): void {
     if (data && this.startupVisible()) {
       if (this.startupTimer !== undefined) window.clearTimeout(this.startupTimer);
-      const remaining = Math.max(0, 500 - (performance.now() - this.startupShownAt));
-      this.startupTimer = window.setTimeout(() => this.startupVisible.set(false), remaining);
+      this.startupTimer = undefined;
+      this.startupVisible.set(false);
     }
     if (!this.visible() && !(this.remoteOutput && this.touchInput)) {
       // A hidden panel is `display: none`: it has no size to fit to, it never claims the terminal,

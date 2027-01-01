@@ -69,6 +69,7 @@ describe('desktop restore preparation', () => {
     agents.inspectClaudeBackgroundSessions.mockResolvedValue([busy('one'), busy('two'), { ...busy('three'), busy: false }]);
     const first = app.prepareRestoredTerminal(terminals[0]);
     const second = app.prepareRestoredTerminal(terminals[1]);
+    expect(TestBed.inject(TerminalGatewayService).liveTerminals).toHaveBeenCalledTimes(1);
     await vi.waitFor(() => expect(app.backgroundSessions()).toEqual([busy('one'), busy('two')]));
     expect(agents.inspectClaudeBackgroundSessions).toHaveBeenCalledExactlyOnceWith(['one', 'two', 'three']);
     expect(agents.prepareLaunch).not.toHaveBeenCalled();
@@ -84,6 +85,7 @@ describe('desktop restore preparation', () => {
     expect(agents.stopClaudeBackgroundSession).not.toHaveBeenCalled();
     agents.inspectClaudeBackgroundSession.mockResolvedValue(busy('three'));
     const third = app.prepareRestoredTerminal(terminals[2]);
+    expect(TestBed.inject(TerminalGatewayService).liveTerminals).toHaveBeenCalledTimes(2);
     await vi.waitFor(() => expect(app.backgroundSessions()).toEqual([busy('three')]));
     app.resolveBackgroundSessions('skip');
     await expect(third).resolves.toBe(false);

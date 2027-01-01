@@ -7990,9 +7990,15 @@ export class App {
     this.updates.dismissCurrentResult();
   }
 
+  private restoreLookup?: Promise<Map<string, number>>;
+
   private async prepareRestoredTerminal(terminal: TerminalSession): Promise<boolean> {
     // A second client may have started the saved session while this tab was waiting.
-    const revision = (await this.terminalGateway.liveTerminals()).get(terminal.id);
+    // Panes admitted together share one in-flight lookup. A later batch always rechecks.
+    const live = this.restoreLookup ??= this.terminalGateway.liveTerminals().finally(() => {
+      this.restoreLookup = undefined;
+    });
+    const revision = (await live).get(terminal.id);
     const current = this.findTerminal(terminal.id)?.terminal;
     if (!current || current.runtimeRevision !== terminal.runtimeRevision) return false;
     if (revision !== undefined) {

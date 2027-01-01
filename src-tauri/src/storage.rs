@@ -97,7 +97,7 @@ pub fn resolve_data_directory(default: &Path) -> PathBuf {
     default.to_path_buf()
 }
 
-fn read_location_pointer(default: &Path) -> Option<PathBuf> {
+pub(crate) fn read_location_pointer(default: &Path) -> Option<PathBuf> {
     let recorded = fs::read_to_string(default.join(LOCATION_POINTER_FILE)).ok()?;
     let trimmed = recorded.trim();
     if trimmed.is_empty() {
