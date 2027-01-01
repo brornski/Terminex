@@ -29,7 +29,7 @@ registerTranslations({
     'appearance.default': 'Default',
     'appearance.workspaceAccent': 'Use custom workspace accent colors',
     'appearance.title': 'Appearance',
-    'appearance.search': 'appearance interface font text size typography theme color palette icon logo red crimson lime blue transparent white silver legacy circle square black night dark top bar buttons collapse',
+    'appearance.search': 'motion animation fast speed transitions notifications smooth appearance interface font text size typography theme color palette icon logo red crimson lime blue transparent white silver legacy circle square black night dark top bar buttons collapse',
     'appearance.family': 'Interface font',
     'appearance.defaultFont': 'Termexo default',
     'appearance.systemFont': 'System font',
@@ -162,6 +162,49 @@ registerTranslations({
           {{ 'appearance.reset' | t }}
         </button>
       </header>
+
+      <fieldset class="theme-field motion-field" data-testid="motion-settings">
+        <legend>Motion</legend>
+        <div class="motion-options">
+          @for (option of motionOptions; track option.id) {
+            <label class="theme-card motion-option" [class.selected]="preferences.value().motion === option.id">
+              <input type="radio" name="motion-mode" [value]="option.id" [attr.aria-label]="option.name"
+                [checked]="preferences.value().motion === option.id"
+                (change)="preferences.setMotion(option.id); replay()" />
+              <app-icon [name]="option.icon" [size]="18" />
+              <strong>{{ option.name }}</strong>
+              <span class="choice-mark" aria-hidden="true">
+                @if (preferences.value().motion === option.id) { <app-icon name="check" [size]="12" /> }
+              </span>
+              <small>{{ option.description }}</small>
+            </label>
+          }
+        </div>
+        @if (preferences.reducedMotion()) {
+          <p class="motion-hint">Your system has reduced motion turned on. Transitions are off until that changes.</p>
+        } @else if (preferences.animate()) {
+          <div class="motion-demo">
+            <div class="pace" role="radiogroup" aria-label="Animation speed">
+              @for (speed of speeds; track speed.id) {
+                <label [class.selected]="preferences.value().pace === speed.id">
+                  <input type="radio" name="motion-pace" [value]="speed.id"
+                    [checked]="preferences.value().pace === speed.id"
+                    (change)="preferences.setPace(speed.id); replay()" />{{ speed.name }}
+                </label>
+              }
+            </div>
+            <button type="button" class="btn btn-sm btn-ghost replay" (click)="replay()">
+              <app-icon name="play" [size]="13" /> Replay
+            </button>
+            @for (frame of [previewRun()]; track frame) {
+              <div class="motion-preview" aria-hidden="true">
+                <i></i><i></i><i></i><i></i>
+                <span><app-icon name="check" [size]="11" /></span>
+              </div>
+            }
+          </div>
+        }
+      </fieldset>
 
       <fieldset class="theme-field">
         <legend>{{ 'appearance.theme' | t }}</legend>
@@ -363,6 +406,19 @@ registerTranslations({
 })
 export class AppearancePanelComponent {
   protected readonly preferences = inject(AppearancePreferencesService);
+  protected readonly motionOptions = [
+    { id: 'animation', name: 'Animation', icon: 'sparkles',
+      description: 'Ease panes, menus and alerts into view. Terminals start immediately.' },
+    { id: 'fast', name: 'Fast', icon: 'zap',
+      description: 'Show panes, menus and alerts instantly with no decorative motion.' },
+  ] as const;
+  protected readonly speeds = [
+    { id: 'snappy', name: 'Snappy' }, { id: 'balanced', name: 'Balanced' }, { id: 'gentle', name: 'Gentle' },
+  ] as const;
+  protected readonly previewRun = signal(0);
+  protected replay(): void {
+    this.previewRun.update(value => value + 1);
+  }
   protected readonly appIcon = inject(AppIconService);
   protected readonly showRestartPrompt = signal(false);
   private readonly iconRestart = viewChild<ElementRef<HTMLDialogElement>>('iconRestart');

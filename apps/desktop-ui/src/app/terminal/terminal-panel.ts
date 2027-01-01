@@ -591,7 +591,9 @@ export class TerminalPanelComponent implements AfterViewInit {
       const color = this.appearance.useWorkspaceAccent() ? this.themeColor() : undefined;
       const theme = createTerminalTheme(color, this.appearance.theme());
       this.terminal.options.theme = theme;
-      if (this.viewReady() && this.visible()) {
+      // Opening or revealing the view already redraws it. Only a theme change
+      // should reset xterm's palette and report it again to the PTY.
+      if (untracked(() => this.viewReady() && this.visible())) {
         this.terminal.refresh(0, Math.max(0, this.terminal.rows - 1));
       }
       // Read without tracking: the session changes with every status update, the colours do not.

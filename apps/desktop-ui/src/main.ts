@@ -7,6 +7,33 @@ const windowRole = new URLSearchParams(window.location.search).get('window');
 
 const startup = document.getElementById('terminex-start');
 
+// The workspace accepts input immediately. Only the outgoing loading layer fades.
+function revealWorkspace(): void {
+  if (!startup) return;
+  // On a warm Windows launch the workspace can beat the first frame. Skip
+  // compositing a full-window splash the user has never seen.
+  if (startup.hasAttribute('data-awaiting-paint') ||
+      document.documentElement.dataset['motion'] === 'fast' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    startup.remove();
+    return;
+  }
+  const finished = (event: AnimationEvent) => {
+    if (event.target === startup && event.animationName === 'terminex-reveal') remove();
+  };
+  const remove = () => {
+    clearTimeout(fallback);
+    startup.removeEventListener('animationend', finished);
+    startup.removeEventListener('animationcancel', finished);
+    startup.remove();
+  };
+  // A hidden or suspended window may never deliver an animation event.
+  const fallback = window.setTimeout(remove, 400);
+  startup.addEventListener('animationend', finished);
+  startup.addEventListener('animationcancel', finished);
+  startup.inert = true;
+}
+
 function showStartupError(error: unknown): void {
   console.error(error);
   if (startup) startup.dataset['state'] = 'failed';
@@ -32,6 +59,6 @@ if (mail) {
 } else {
   import('./app/app')
     .then(({ App }) => bootstrapApplication(App, appConfig))
-    .then(() => startup?.remove())
+    .then(revealWorkspace)
     .catch(showStartupError);
 }

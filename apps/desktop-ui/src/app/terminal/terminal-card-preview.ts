@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, effect, input, signal, untracked } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 
+import { AppearancePreferencesService } from '../core/services/appearance-preferences.service';
 import { TranslatePipe } from '../core/i18n/translate.pipe';
 import { AGENT_ICONS, type AgentType } from '../core/models/workspace.models';
 import { IconComponent } from '../shared/icon/icon';
@@ -48,6 +49,7 @@ export class TerminalCardPreviewComponent {
   protected readonly outgoingCard = signal<OutgoingPreviewCard | null>(null);
   private lastPage?: TerminalPreviewPage;
   private transitionSeq = 0;
+  private readonly appearance = inject(AppearancePreferencesService);
 
   constructor() {
     effect(() => {
@@ -57,7 +59,7 @@ export class TerminalCardPreviewComponent {
         this.lastPage = page;
         if (
           previous?.id === page.id ||
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches
+          !this.appearance.animate()
         ) {
           return;
         }

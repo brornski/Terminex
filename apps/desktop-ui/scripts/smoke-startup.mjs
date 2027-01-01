@@ -28,6 +28,21 @@ try {
     }
     return route.fulfill({ path: join(dist, file) });
   });
+  // Keep the application bundles offline. A stalled Angular boot must still
+  // be able to reveal the loading screen on Windows, after the first paint.
+  await page.addInitScript(() => {
+    if (location.search !== '?paint-probe') return;
+    Object.defineProperty(navigator, 'platform', { value: 'Win32' });
+    window.__TAURI_INTERNALS__ = {
+      invoke: async (name) => {
+        window.probe = { name, painted: performance.getEntriesByName('first-contentful-paint').length > 0 };
+      },
+    };
+  });
+  await page.goto(url + '?paint-probe');
+  await page.waitForFunction(() => window.probe);
+  assert.deepEqual(await page.evaluate(() => window.probe), { name: 'startup_painted', painted: true });
+  assert.equal(await start.evaluate(el => el.hasAttribute('data-awaiting-paint')), false);
   await page.clock.install();
   await page.goto(url);
   await start.waitFor();
@@ -59,7 +74,51 @@ try {
   await retry.click();
   await shell.waitFor();
   assert.equal(await start.count(), 0);
-  console.log('Passed dark startup, slow load, saved icon, reduced motion, transparent widget, failure and retry.');
+  // Verify the running CSS in a browser. The workspace must be usable throughout the fade.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.addInitScript(() => {
+    window.reveals = [];
+    window.notices = [];
+    if (location.search === '?unpainted') {
+      document.addEventListener('readystatechange', () => {
+        if (document.readyState === 'interactive') {
+          document.querySelector('#terminex-start').dataset.awaitingPaint = '';
+        }
+      });
+    }
+    document.addEventListener('animationstart', event => {
+      if (event.animationName.startsWith('terminex-notice-')) window.notices.push(event.animationName);
+      if (event.animationName === 'terminex-reveal') {
+        window.reveals.push([event.target.inert, getComputedStyle(event.target).pointerEvents]);
+      }
+    }, true);
+  });
+  // Opening a simulated shell exercises both the anchored menu and a real app notification.
+  const notificationEffects = async () => {
+    await page.getByTestId('new-terminal-menu').click();
+    await page.locator('#new-terminal-options button[data-agent="shell"]').first().click();
+    const toast = page.locator('.app-toast');
+    await toast.waitFor({ state: 'visible' });
+    await toast.waitFor({ state: 'detached' });
+    return page.evaluate(() => window.notices);
+  };
+  await page.reload();
+  await shell.waitFor();
+  await start.waitFor({ state: 'detached' });
+  assert.deepEqual(await page.evaluate(() => window.reveals), [[true, 'none']]);
+  assert.deepEqual(await notificationEffects(), ['terminex-notice-in', 'terminex-notice-out']);
+  await page.goto(url + '?unpainted');
+  await shell.waitFor();
+  await start.waitFor({ state: 'detached' });
+  assert.deepEqual(await page.evaluate(() => window.reveals), []);
+  await page.evaluate(() => localStorage.setItem('termexo.appearance', JSON.stringify({ motion: 'fast' })));
+  await page.goto(url);
+  await shell.waitFor();
+  await start.waitFor({ state: 'detached' });
+  assert.equal(await page.locator('html').getAttribute('data-motion'), 'fast');
+  assert.deepEqual(await page.evaluate(() => window.reveals), []);
+  assert.deepEqual(await notificationEffects(), []);
+  console.log('Passed Windows paint handoff, notifications, dark startup, slow load, saved icon, reduced motion, transparent widget, failure, retry, Animation and Fast.');
 } finally {
   await browser.close();
 }

@@ -37,6 +37,18 @@
         font: 14px/1.5 system-ui, sans-serif;
       }
       #terminex-start img { display: block; border-radius: 14px; }
+      #terminex-start[inert] { pointer-events: none; }
+      @media (prefers-reduced-motion: no-preference) {
+        html[data-motion="animation"] #terminex-start[inert] {
+          animation: terminex-reveal calc(var(--motion-duration, 210ms) * .68) cubic-bezier(.33,0,.33,1) forwards;
+        }
+        html[data-motion="animation"] #terminex-start[inert] > * {
+          animation: terminex-lift calc(var(--motion-duration, 210ms) * .58) ease-out forwards;
+        }
+        @keyframes terminex-reveal { to { opacity: 0; } }
+        @keyframes terminex-lift { to { opacity: 0; translate: 0 -6px; } }
+      }
+      html[data-motion="fast"] #terminex-start .track::before { animation: none; }
       #terminex-start strong { font: 600 28px/1.1 system-ui, sans-serif; letter-spacing: -0.035em; }
       #terminex-start .track {
         width: 120px;
@@ -82,6 +94,11 @@
     <link rel="icon" type="image/png" href="terminex-white-crimson.png" />
     <link rel="alternate icon" type="image/x-icon" href="favicon.ico" />
     <script>
+      // Read the persisted motion mode before the loading indicator's first paint.
+      try {
+        const appearance = JSON.parse(localStorage.getItem('termexo.appearance') || '{}');
+        document.documentElement.dataset.motion = appearance?.motion === 'fast' ? 'fast' : 'animation';
+      } catch { document.documentElement.dataset.motion = 'animation'; }
       if (new URLSearchParams(window.location.search).get('window') === 'floating-widget') {
         document.documentElement.classList.add('floating-widget-window');
       }
@@ -102,6 +119,23 @@
         if (document.documentElement.classList.contains('floating-widget-window')) {
           start.remove();
           return;
+        }
+        // Frame callbacks can run before WebView2 has presented any pixels. Keep
+        // the native navy surface until the first content has actually painted.
+        if (window.__TAURI_INTERNALS__ && navigator.platform.startsWith('Win')) {
+          const reveal = () => window.__TAURI_INTERNALS__.invoke('startup_painted').catch(() => {});
+          if (window.PerformanceObserver?.supportedEntryTypes.includes('paint')) {
+            start.dataset.awaitingPaint = '';
+            const observer = new PerformanceObserver((entries) => {
+              if (!entries.getEntriesByName('first-contentful-paint').length) return;
+              observer.disconnect();
+              delete start.dataset.awaitingPaint;
+              reveal();
+            });
+            observer.observe({ type: 'paint', buffered: true });
+          } else {
+            requestAnimationFrame(() => requestAnimationFrame(reveal));
+          }
         }
         // Only use a local icon filename. Desktop settings cache the next launch choice here.
         let icon = 'White-Crimson';

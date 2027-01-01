@@ -555,7 +555,9 @@ export class App {
   private readonly handledEventKeys = new Set<string>();
   private readonly handledPlanAlertKeys = new Set<string>();
   private readonly mountedWorkspaceIds = signal<string[]>([]);
-  /** Set once the stored workspaces are in place, which is when notices start meaning anything. */
+  /** Avoid showing the first-run screen while restoring existing workspaces. */
+  protected readonly workspaceListReady = signal(!hasBackend());
+  /** Set once task boards have loaded too, which is when notices start meaning anything. */
   protected readonly workspacesLoaded = signal(false);
   /** Null until the notices this client loaded with have been taken as already announced. */
   private previousGlobalNoticeKeys: ReadonlySet<string> | null = null;
@@ -4337,7 +4339,7 @@ export class App {
       const nearby = Math.max(bounds.top - target.top, target.bottom - bounds.bottom) <= target.height * 1.5;
       row.scrollIntoView({
         block: 'nearest',
-        behavior: smooth && nearby && !window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant',
+        behavior: smooth && nearby && this.appearance.animate() ? 'smooth' : 'instant',
       });
     });
   }
@@ -4455,7 +4457,7 @@ export class App {
   }
 
   private animateRecentsReorder<T>(change: () => T): T {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!this.appearance.animate()) {
       return change();
     }
 
@@ -4471,7 +4473,7 @@ export class App {
       });
       for (const { row, offset } of offsets) {
         row.animate([{ transform: `translateY(${offset}px)` }, { transform: 'none' }], {
-          duration: 210,
+          duration: this.appearance.duration(),
           easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
         });
       }
@@ -7844,6 +7846,7 @@ export class App {
       // Read local data while permission defaults sync. Do not admit a terminal until all
       // three have settled. Remote clients and detached panes still sync before attaching.
       await Promise.all([this.approvalSettings.initialSync, this.state.initialize(), this.labels.initialize()]);
+      this.workspaceListReady.set(true);
     } catch (error) {
       if (!this.workCenterEnabled) throw error;
       this.sourceError.set('workspaces');

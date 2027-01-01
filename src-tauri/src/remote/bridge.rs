@@ -226,6 +226,7 @@ pub const REMOTE_DENIED: &[&str] = &[
     "set_icon_color",
     "show_icon_pack",
     // Main-window close prompts and shutdown belong to the local desktop.
+    "startup_painted",
     "init_window_close_prompt",
     "set_preview_dirty",
     "set_window_close_behavior",

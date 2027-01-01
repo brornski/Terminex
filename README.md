@@ -14,6 +14,12 @@ Select **Connect accounts** on the welcome screen or open **Settings → Claude 
 
 The two preferences apply independently to new terminals. **Use CLI sign-in** switches back to an existing CLI session. **Manage key** lets you replace or remove a saved key. Running and restored terminals retain their selected profiles. **Login accounts** still manages isolated accounts.
 
+### Choose how Terminex opens
+
+Go to **Settings → Appearance → Motion**. **Animation** eases panes, menus and notifications into view while terminals start in parallel. Choose **Snappy**, **Balanced** (the default) or **Gentle**, then use **Replay** to preview the timing. **Fast** shows everything immediately.
+
+Changes take effect right away and carry over to the next launch. If your system requests reduced motion, Terminex skips transitions and remembers your preferred speed.
+
 ### Change the Terminex icon
 
 **Crimson** with a white logo is the default for new profiles. Updates preserve saved icon choices. Open **Settings → Appearance → Icon color** to see the current 12 designs, including Maroon, Orange, Blue, Navy, Pink and Transparent. Expand **Legacy** to find all 12 silver circle and square icons.

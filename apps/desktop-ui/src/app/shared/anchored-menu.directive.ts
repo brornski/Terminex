@@ -88,6 +88,7 @@ export class AnchoredMenuDirective implements AfterViewInit, OnDestroy {
     this.element.style.maxHeight = `${Math.max(above, below)}px`;
     const menu = this.element.getBoundingClientRect();
     const opensBelow = below >= menu.height || below >= above;
+    this.element.style.setProperty('--menu-travel', opensBelow ? '-6px' : '6px');
     const alignedLeft = this.appAnchoredMenuAlign() === 'start' ? anchor.left : anchor.right - menu.width;
     const left = Math.max(margin, Math.min(alignedLeft, width - menu.width - margin));
     const top = opensBelow ? anchor.bottom + gap : anchor.top - gap - menu.height;

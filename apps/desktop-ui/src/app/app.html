@@ -1222,7 +1222,7 @@
               (terminalOutput)="handleTerminalOutput($event)"
             />
           }
-        } @else if (workspaceView() === 'terminal') {
+        } @else if (workspaceView() === 'terminal' && (workspaceListReady() || sourceError())) {
           <!--
             A first run has no workspace and no longer invents one, so this is what opens instead.
             Deferred: once a workspace exists it is never rendered again.
@@ -1933,6 +1933,7 @@
 @if (toastMessage(); as message) {
   <div
     class="app-toast-region toast toast-end toast-bottom"
+    animate.leave="toast-leaving"
     [attr.aria-live]="toastTone() === 'error' ? 'assertive' : 'polite'"
   >
     <div

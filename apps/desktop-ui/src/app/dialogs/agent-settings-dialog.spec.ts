@@ -209,7 +209,7 @@ describe('AgentSettingsDialogComponent', () => {
       panel.querySelector<HTMLInputElement>('[type="checkbox"]')!.click();
       fixture.detectChanges();
       expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
-        family: 'system-ui', size: 16, theme: 'iris', useWorkspaceAccent: false,
+        family: 'system-ui', size: 16, theme: 'iris', useWorkspaceAccent: false, motion: 'animation', pace: 'balanced',
       });
       expect(style.getPropertyValue('--accent')).toBe('#c3abf5');
       expect(style.getPropertyValue('--ui-text-scale')).toBe(String(16 / 13));
@@ -217,7 +217,7 @@ describe('AgentSettingsDialogComponent', () => {
       panel.querySelector('button')!.click();
       fixture.detectChanges();
       expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
-        family: null, size: 13, theme: 'tide', useWorkspaceAccent: true,
+        family: null, size: 13, theme: 'tide', useWorkspaceAccent: true, motion: 'animation', pace: 'balanced',
       });
       expect(style.getPropertyValue('--ui-font-choice')).toBe('');
       expect(style.getPropertyValue('--ui-text-scale')).toBe('1');

@@ -1,4 +1,5 @@
 @use '@xterm/xterm/css/xterm.css';
+@use 'motion';
 
 .network-settings {
   height: 100%;
@@ -438,15 +439,4 @@ app-terminal-panel .terminal-host .xterm-viewport {
   // Vertical drags become buffer scrolling in TerminalPanelComponent; horizontal panning is left
   // to the browser, which is how a phone reaches the rest of a grid wider than its window.
   touch-action: pan-x;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-  }
 }

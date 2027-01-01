@@ -8,8 +8,9 @@ use serde::Serialize;
 /// Match the main window and the HTML boot screen before WebView2 paints its first page.
 pub const WORKBENCH_BACKGROUND: tauri::window::Color = tauri::window::Color(13, 21, 30, 255);
 
-// WebView2 briefly paints its own dark-gray page even with a custom background.
-// Keep the native window visible and reveal only its child once the first page loads.
+// A hidden WebView2 suspends painting. Showing it at navigation completion then exposes
+// Chromium's empty dark surface before the first frame. Keep its original viewport
+// and renderer active just outside the navy client area until it has painted.
 #[cfg(windows)]
 struct FirstPage(std::sync::Once);
 
@@ -21,8 +22,9 @@ pub fn prepare_startup(app: &tauri::App) {
         return;
     };
     let view: &tauri::Webview = window.as_ref();
-    if let Err(error) = view.hide() {
-        tracing::warn!(%error, "Could not hide the initial WebView2 page");
+    // Move only the child webview, never the desktop window or its saved bounds.
+    if let Err(error) = view.set_position(tauri::PhysicalPosition::new(-32768, 0)) {
+        tracing::warn!(%error, "Could not stage the initial WebView2 page");
         return;
     }
     app.manage(FirstPage(std::sync::Once::new()));
@@ -34,14 +36,22 @@ pub fn prepare_startup(app: &tauri::App) {
     });
 }
 
+#[tauri::command]
+pub fn startup_painted(webview: tauri::Webview) {
+    #[cfg(windows)]
+    reveal_startup(&webview);
+    #[cfg(not(windows))]
+    let _ = webview;
+}
+
 #[cfg(windows)]
-pub fn reveal_startup(view: &tauri::Webview) {
+fn reveal_startup(view: &tauri::Webview) {
     use tauri::Manager;
 
     if view.label() == "main" {
         if let Some(first) = view.try_state::<FirstPage>() {
             first.0.call_once(|| {
-                if let Err(error) = view.show() {
+                if let Err(error) = view.set_position(tauri::PhysicalPosition::new(0, 0)) {
                     tracing::warn!(%error, "Could not reveal the initial workbench page");
                 }
             });

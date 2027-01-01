@@ -3111,7 +3111,6 @@ app-inspector-panel {
   font-weight: 560;
   line-height: 1.45;
   pointer-events: auto;
-  animation: app-toast-enter 180ms ease-out;
 
   > span:last-child {
     overflow-wrap: anywhere;
@@ -3163,18 +3162,6 @@ app-inspector-panel {
   border-radius: var(--radius-selector);
   color: var(--color-primary-content);
   background: var(--color-primary);
-}
-
-@keyframes app-toast-enter {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
 }
 
 @keyframes global-notice-pulse {

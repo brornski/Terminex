@@ -1,0 +1,86 @@
+// Only move small UI surfaces. In particular, never scale a terminal, its canvas
+// or a parent used to measure terminal rows, columns or dock geometry.
+:root {
+  --motion-duration: 210ms;
+  --motion-ease: cubic-bezier(.18, .82, .22, 1);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion='animation'] {
+    // @starting-style applies once on insertion. Changing the speed in Settings
+    // must not replay every existing menu, dialog or pane.
+    :is(.modal.modal-open, .batch-backdrop, .panel-scrim) {
+      transition: opacity calc(var(--motion-duration) * .72) ease-out;
+      @starting-style { opacity: 0; }
+    }
+
+    :is(.modal-box, [appModal][role='dialog'], [role='alertdialog'], dialog[open]) {
+      transition: opacity calc(var(--motion-duration) * .7) ease-out,
+                  translate var(--motion-duration) var(--motion-ease),
+                  scale var(--motion-duration) var(--motion-ease);
+      @starting-style {
+        opacity: 0;
+        translate: 0 9px;
+        scale: .986;
+      }
+    }
+
+    // Preserve the popover's measured dimensions and its original transform.
+    :is([popover]:popover-open, [role='menu'], .global-notice-panel) {
+      transition: opacity calc(var(--motion-duration) * .55) ease-out,
+                  translate calc(var(--motion-duration) * .85) var(--motion-ease);
+      @starting-style {
+        opacity: 0;
+        translate: 0 var(--menu-travel, -6px);
+      }
+    }
+
+    :is(.terminal-tabs, app-workspace-sidebar, app-inspector-panel, .statusbar,
+        .terminal-cell, app-workspace-onboarding, .restore-pane > :is(strong, span)) {
+      transition: opacity var(--motion-duration) var(--motion-ease);
+      @starting-style { opacity: .14; }
+    }
+
+    :is(.runtime-alert, .global-notice-row, .onboarding-head, .connect-assistants,
+        .terminal-startup > span, .notice[role='status'], .notice[role='alert']) {
+      transition: opacity calc(var(--motion-duration) * .7) ease-out,
+                  translate var(--motion-duration) var(--motion-ease);
+      @starting-style { opacity: 0; translate: 0 5px; }
+    }
+
+    .app-toast-region .app-toast {
+      animation: terminex-notice-in var(--motion-duration) var(--motion-ease);
+    }
+    .app-toast-region.toast-leaving {
+      pointer-events: none;
+      animation: terminex-notice-out calc(var(--motion-duration) * .62) ease-in forwards;
+      * { pointer-events: none; }
+    }
+  }
+}
+
+@keyframes terminex-notice-in {
+  from { opacity: 0; translate: 0 10px; scale: .975; }
+  68% { opacity: 1; }
+}
+@keyframes terminex-notice-out {
+  to { opacity: 0; translate: 0 5px; }
+}
+
+// Keep animationend available to components which use it to release transient
+// state. Eliminate delays too, including any staggered entrance delays.
+@mixin instant-motion {
+  // Cursor blink is controlled separately in the terminal settings.
+  &, *:not(.xterm-cursor), *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: .01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+html[data-motion='fast'] { @include instant-motion; }
+@media (prefers-reduced-motion: reduce) {
+  html { @include instant-motion; }
+}

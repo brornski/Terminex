@@ -1,14 +1,73 @@
 import { TestBed } from '@angular/core/testing';
 import { afterEach, expect, it, vi } from 'vitest';
 import { AppIconService } from '../core/services/app-icon.service';
+import { AppearancePreferencesService } from '../core/services/appearance-preferences.service';
 import { AppearancePanelComponent } from './appearance-panel';
 
 const originalModal = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'showModal');
 
 afterEach(() => {
+  localStorage.removeItem('termexo.appearance');
   vi.unstubAllGlobals();
   if (originalModal) Object.defineProperty(HTMLDialogElement.prototype, 'showModal', originalModal);
   else Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal');
+});
+
+it('adds balanced animation to existing themes and remembers the speed across mode changes', () => {
+  localStorage.setItem('termexo.appearance', JSON.stringify({ theme: 'iris', size: 14 }));
+  const fixture = TestBed.createComponent(AppearancePanelComponent);
+  const root: HTMLElement = fixture.nativeElement;
+  const pick = (value: string) => {
+    root.querySelector<HTMLInputElement>(`[data-testid="motion-settings"] input[value="${value}"]`)!.click();
+    fixture.detectChanges();
+  };
+  const preferences = TestBed.inject(AppearancePreferencesService);
+  fixture.detectChanges();
+  expect(preferences.value()).toMatchObject({ motion: 'animation', pace: 'balanced', theme: 'iris' });
+  expect(document.documentElement.style.getPropertyValue('--motion-duration')).toBe('210ms');
+  const preview = root.querySelector('.motion-preview');
+  root.querySelector<HTMLButtonElement>('button.replay')!.click();
+  fixture.detectChanges();
+  expect(root.querySelector('.motion-preview')).not.toBe(preview);
+  pick('gentle');
+  expect(document.documentElement.style.getPropertyValue('--motion-duration')).toBe('300ms');
+  pick('fast');
+  expect(document.documentElement.dataset['motion']).toBe('fast');
+  expect(preferences.animate()).toBe(false);
+  expect(root.querySelector('.motion-preview')).toBeNull();
+  expect(JSON.parse(localStorage.getItem('termexo.appearance')!)).toMatchObject({
+    theme: 'iris', size: 14, motion: 'fast', pace: 'gentle',
+  });
+  pick('animation');
+  expect(preferences.animate()).toBe(true);
+  expect(root.querySelector<HTMLInputElement>('input[value="gentle"]')?.checked).toBe(true);
+  pick('snappy');
+  expect(preferences.duration()).toBe(145);
+  preferences.reset();
+  expect(preferences.value()).toMatchObject({ motion: 'animation', pace: 'balanced' });
+});
+
+it('syncs motion between windows and honors system changes without losing the chosen speed', () => {
+  const query = Object.assign(new EventTarget(), { matches: true });
+  vi.stubGlobal('matchMedia', () => query);
+  const fixture = TestBed.createComponent(AppearancePanelComponent);
+  const preferences = TestBed.inject(AppearancePreferencesService);
+  const sync = (value: unknown) => window.dispatchEvent(new StorageEvent('storage', {
+    key: 'termexo.appearance', newValue: JSON.stringify(value), storageArea: localStorage,
+  }));
+  sync({ motion: 'animation', pace: 'gentle' });
+  fixture.detectChanges();
+  expect(preferences.animate()).toBe(false);
+  expect(fixture.nativeElement.querySelector('.motion-hint')?.textContent).toContain('reduced motion');
+  expect(fixture.nativeElement.querySelector('.motion-preview')).toBeNull();
+  query.dispatchEvent(Object.assign(new Event('change'), { matches: false }));
+  expect(preferences.animate()).toBe(true);
+  expect(preferences.duration()).toBe(300);
+  sync({ motion: 'fast', pace: 'snappy' });
+  expect(document.documentElement.dataset['motion']).toBe('fast');
+  expect(preferences.animate()).toBe(false);
+  sync({ motion: 'invalid', pace: 0 });
+  expect(preferences.value()).toMatchObject({ motion: 'animation', pace: 'balanced' });
 });
 
 it('prompts for a restart only after a successful desktop icon change', async () => {

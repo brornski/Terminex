@@ -12,7 +12,12 @@ export const UI_FONT_SIZES = [12, 13, 14, 15, 16] as const;
 export const SYSTEM_UI_FONT = 'system-ui';
 
 type UiFontSize = (typeof UI_FONT_SIZES)[number];
+export type MotionMode = 'animation' | 'fast';
+export type MotionPace = 'snappy' | 'balanced' | 'gentle';
+
 interface AppearancePreferences {
+  readonly motion: MotionMode;
+  readonly pace: MotionPace;
   readonly family: string | null;
   readonly size: UiFontSize;
   readonly theme: ThemeId;
@@ -21,6 +26,8 @@ interface AppearancePreferences {
 
 const STORAGE_KEY = 'termexo.appearance';
 const DEFAULTS: AppearancePreferences = {
+  motion: 'animation',
+  pace: 'balanced',
   family: null,
   size: 13,
   theme: DEFAULT_THEME,
@@ -40,6 +47,8 @@ function readAppearance(value: string | null): AppearancePreferences {
   try {
     const stored = value ? (JSON.parse(value) as Partial<AppearancePreferences> | null) : null;
     return {
+      motion: stored?.motion === 'fast' ? 'fast' : DEFAULTS.motion,
+      pace: stored?.pace === 'gentle' || stored?.pace === 'snappy' ? stored.pace : DEFAULTS.pace,
       family: normalizeFamily(stored?.family),
       size: normalizeSize(stored?.size),
       theme: THEME_IDS.find((id) => id === stored?.theme) ?? DEFAULT_THEME,
@@ -65,6 +74,10 @@ export class AppearancePreferencesService {
   private readonly storage = browserStorage(this.view);
   private readonly preferences = signal(DEFAULTS);
   readonly value = this.preferences.asReadonly();
+  private readonly reduced = this.view?.matchMedia?.('(prefers-reduced-motion: reduce)');
+  readonly reducedMotion = signal(!!this.reduced?.matches);
+  readonly animate = computed(() => this.value().motion === 'animation' && !this.reducedMotion());
+  readonly duration = computed(() => ({ snappy: 145, balanced: 210, gentle: 300 })[this.value().pace]);
   readonly theme = computed(() => this.value().theme);
   readonly useWorkspaceAccent = computed(() => this.value().useWorkspaceAccent);
   readonly presetAccent = computed(() => THEME_PRESETS[this.theme()].accent);
@@ -83,7 +96,20 @@ export class AppearancePreferencesService {
       }
     };
     this.view?.addEventListener('storage', sync);
-    inject(DestroyRef).onDestroy(() => this.view?.removeEventListener('storage', sync));
+    const motionChanged = (event: MediaQueryListEvent) => this.reducedMotion.set(event.matches);
+    this.reduced?.addEventListener?.('change', motionChanged);
+    inject(DestroyRef).onDestroy(() => {
+      this.view?.removeEventListener('storage', sync);
+      this.reduced?.removeEventListener?.('change', motionChanged);
+    });
+  }
+
+  setMotion(motion: MotionMode): void {
+    this.save({ ...this.value(), motion });
+  }
+
+  setPace(pace: MotionPace): void {
+    this.save({ ...this.value(), pace });
   }
 
   setFamily(value: string | null): void {
@@ -124,6 +150,9 @@ export class AppearancePreferencesService {
 
   private apply(value: AppearancePreferences): void {
     this.preferences.set(value);
+    const root = this.document.documentElement;
+    root.dataset['motion'] = value.motion;
+    root.style.setProperty('--motion-duration', this.duration() + 'ms');
     this.applyPalette(value);
     const style = this.document.documentElement.style;
     style.setProperty('--ui-text-scale', String(value.size / DEFAULTS.size));

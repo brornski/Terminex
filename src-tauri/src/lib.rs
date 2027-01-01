@@ -243,10 +243,6 @@ pub fn run() {
             Ok(())
         })
         .on_page_load(|_webview, _payload| {
-            #[cfg(windows)]
-            if _payload.event() == tauri::webview::PageLoadEvent::Finished {
-                webview::reveal_startup(&_webview);
-            }
             #[cfg(desktop)]
             if _payload.event() == tauri::webview::PageLoadEvent::Started {
                 window_tray::reset_frontend_prompt(&_webview);
@@ -444,6 +440,7 @@ pub fn run() {
             commands::storage::reset_application_data_location,
             commands::terminal::get_pty_backend,
             commands::terminal::list_live_terminals,
+            webview::startup_painted,
             commands::webview::get_webview_status,
             commands::webview::open_webview_download,
             commands::terminal::create_terminal,
