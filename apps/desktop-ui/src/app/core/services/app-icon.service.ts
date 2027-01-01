@@ -4,16 +4,23 @@ import { isTauriRuntime, runtimeMode } from './tauri-runtime';
 
 const COLORS = ['Lime', 'Emerald', 'Marigold', 'Crimson', 'Amethyst', 'Graphite'] as const;
 type IconColor = (typeof COLORS)[number];
-const DEFAULT_COLOR = COLORS[0];
+// Keep the original square IDs so upgrades preserve an explicit choice.
+type IconChoice = IconColor | `${IconColor}-Circle`;
+const GROUPS = [
+  { shape: 'Circle', icons: COLORS.map(color => ({ color, id: `${color}-Circle` as const })) },
+  { shape: 'Square', icons: COLORS.map(color => ({ color, id: color })) },
+] as const;
+const DEFAULT_COLOR: IconChoice = 'Lime-Circle';
 const PREVIEW_KEY = 'terminex.iconColor';
 
 @Injectable({ providedIn: 'root' })
 export class AppIconService {
-  readonly options = COLORS;
+  readonly groups = GROUPS;
+  private readonly options = GROUPS.flatMap(group => group.icons.map(icon => icon.id));
   readonly desktop = isTauriRuntime();
   readonly available = runtimeMode() !== 'remote';
-  readonly active = signal<IconColor>(DEFAULT_COLOR);
-  readonly selected = signal<IconColor>(DEFAULT_COLOR);
+  readonly active = signal<IconChoice>(DEFAULT_COLOR);
+  readonly selected = signal<IconChoice>(DEFAULT_COLOR);
   readonly pending = computed(() => this.selected() !== this.active());
   readonly busy = signal(false);
   readonly error = signal('');
@@ -22,7 +29,11 @@ export class AppIconService {
     if (this.available) void this.load();
   }
 
-  path(color: IconColor): string {
+  label(color: IconChoice): string {
+    return color.endsWith('-Circle') ? 'Circle ' + color.slice(0, -7) : 'Square ' + color;
+  }
+
+  path(color: IconChoice): string {
     return 'terminex-' + color.toLowerCase() + '.png';
   }
 
@@ -30,12 +41,12 @@ export class AppIconService {
     this.busy.set(true);
     try {
       if (this.desktop) {
-        const [active, saved] = await invoke<[IconColor, IconColor]>('icon_colors');
+        const [active, saved] = await invoke<[IconChoice, IconChoice]>('icon_colors');
         this.active.set(active);
         this.selected.set(saved);
       } else {
         const saved = localStorage.getItem(PREVIEW_KEY);
-        const color = COLORS.find((c) => c === saved) ?? DEFAULT_COLOR;
+        const color = this.options.find((c) => c === saved) ?? DEFAULT_COLOR;
         this.active.set(color);
         this.selected.set(color);
       }
@@ -48,8 +59,8 @@ export class AppIconService {
     }
   }
 
-  async select(color: IconColor): Promise<void> {
-    if (!this.available || this.busy() || !COLORS.includes(color)) return;
+  async select(color: IconChoice): Promise<void> {
+    if (!this.available || this.busy() || !this.options.includes(color)) return;
     this.busy.set(true);
     this.error.set('');
     try {

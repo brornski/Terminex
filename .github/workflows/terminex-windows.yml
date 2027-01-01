@@ -32,3 +32,4 @@ jobs:
           path: |
             artifacts/Terminex-Windows-x64.zip
             src-tauri/icons/Terminex-Colors.zip
+            src-tauri/icons/Terminex-Circle-Icons.zip

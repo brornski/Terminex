@@ -211,25 +211,29 @@ registerTranslations({
       @if (appIcon.available) {
         <fieldset class="theme-field" [disabled]="appIcon.busy()" data-testid="icon-colors">
           <legend>Icon color</legend>
-          <div class="icon-grid">
-            @for (color of appIcon.options; track color) {
-              <label class="theme-card" [class.selected]="appIcon.selected() === color">
-                <input type="radio" name="app-icon" [value]="color"
-                  [checked]="appIcon.selected() === color" (change)="appIcon.select(color)" />
-                <img [src]="appIcon.path(color)" width="40" height="40" alt="" />
-                <span>{{ color }}</span>
-                @if (appIcon.selected() === color) {
-                  <app-icon name="check" [size]="13" />
-                }
-              </label>
-            }
-          </div>
+          @for (group of appIcon.groups; track group.shape) {
+            <div class="icon-shape">{{ group.shape }}</div>
+            <div class="icon-grid">
+              @for (icon of group.icons; track icon.id) {
+                <label class="theme-card" [class.selected]="appIcon.selected() === icon.id">
+                  <input type="radio" name="app-icon" [value]="icon.id"
+                    [attr.aria-label]="appIcon.label(icon.id)"
+                    [checked]="appIcon.selected() === icon.id" (change)="appIcon.select(icon.id)" />
+                  <img [src]="appIcon.path(icon.id)" width="40" height="40" alt="" />
+                  <span>{{ icon.color }}</span>
+                  @if (appIcon.selected() === icon.id) {
+                    <app-icon name="check" [size]="13" />
+                  }
+                </label>
+              }
+            </div>
+          }
           <div class="icon-note">
             <span role="status">
               @if (appIcon.pending()) {
-                {{ appIcon.selected() }} saved. {{ appIcon.desktop ? 'Exit and reopen Terminex' : 'Reload the page' }} to apply it.
+                {{ appIcon.label(appIcon.selected()) }} saved. {{ appIcon.desktop ? 'Exit and reopen Terminex' : 'Reload the page' }} to apply it.
               } @else {
-                {{ appIcon.active() }} is active. Changes take effect after restart.
+                {{ appIcon.label(appIcon.active()) }} is active. Changes take effect after restart.
               }
             </span>
             @if (appIcon.desktop) {

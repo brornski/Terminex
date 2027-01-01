@@ -4,7 +4,7 @@ $directory = $env:TERMINEX_ICON_DIR
 $name = 'Terminex-' + $env:TERMINEX_ICON_COLOR + '.ico'
 $icon = Join-Path $directory $name
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $directory 'Terminex-Colors.zip'))
+$archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $directory $env:TERMINEX_ICON_PACK))
 try {
     $entry = $archive.GetEntry('Windows/' + $name)
     if (!$entry -or $entry.Length -gt 1MB) { throw 'Invalid icon in Terminex pack.' }

@@ -310,6 +310,17 @@ figure {
   column-gap: 12px;
 }
 
+.icon-shape {
+  margin-bottom: 6px;
+  font-size: var(--ui-text-12);
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.icon-grid + .icon-shape {
+  margin-top: 12px;
+}
+
 .icon-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 82px), 1fr));

@@ -11,18 +11,36 @@ describe('Terminex icon color', () => {
     vi.mocked(invoke).mockReset();
   });
 
-  it('keeps the active artwork until restart and resets to Lime', async () => {
+  it('keeps the active artwork until restart and resets to Circle Lime', async () => {
     const current = new AppIconService();
-    expect(current.active()).toBe('Lime');
-    expect(current.options).toEqual(['Lime', 'Emerald', 'Marigold', 'Crimson', 'Amethyst', 'Graphite']);
+    expect(current.active()).toBe('Lime-Circle');
+    expect(current.path(current.active())).toBe('terminex-lime-circle.png');
+    expect(current.groups.map(group => group.shape)).toEqual(['Circle', 'Square']);
     await current.select('Crimson');
     expect(current.pending()).toBe(true);
-    expect(current.active()).toBe('Lime');
+    expect(current.active()).toBe('Lime-Circle');
     const next = new AppIconService();
     expect(next.path(next.active())).toBe('terminex-crimson.png');
     expect(next.pending()).toBe(false);
     next.reset();
-    expect(new AppIconService().selected()).toBe('Lime');
+    expect(new AppIconService().selected()).toBe('Lime-Circle');
+  });
+
+  it('restores every shape and color, including legacy bare color names', async () => {
+    const service = new AppIconService();
+    const ids = new Set<string>();
+    for (const group of service.groups) {
+      for (const icon of group.icons) {
+        await service.select(icon.id);
+        const next = new AppIconService();
+        expect(next.active()).toBe(icon.id);
+        expect(next.label(next.active())).toBe(group.shape + ' ' + icon.color);
+        ids.add(icon.id);
+      }
+    }
+    expect(ids.size).toBe(12);
+    localStorage.setItem('terminex.iconColor', 'unknown');
+    expect(new AppIconService().active()).toBe('Lime-Circle');
   });
 
   it('keeps the last saved choice if the desktop write fails', async () => {

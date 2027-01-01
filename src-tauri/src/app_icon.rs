@@ -4,8 +4,15 @@ use std::path::{Path, PathBuf};
 
 use tauri::{image::Image, Manager, State};
 
-const PACK: &[u8] = include_bytes!("../icons/Terminex-Colors.zip");
-const PACK_NAME: &str = "Terminex-Colors.zip";
+const CIRCLES: &str = "Terminex-Circle-Icons.zip";
+const SQUARES: &str = "Terminex-Colors.zip";
+const PACKS: &[(&str, &[u8])] = &[
+    (
+        CIRCLES,
+        include_bytes!("../icons/Terminex-Circle-Icons.zip"),
+    ),
+    (SQUARES, include_bytes!("../icons/Terminex-Colors.zip")),
+];
 const CHOICE: &str = "icon-color.txt";
 
 // Windows requires DWORD alignment when decoding a PNG as an icon resource.
@@ -18,55 +25,67 @@ struct Variant {
     png: &'static [u8],
 }
 
+impl Variant {
+    fn pack_name(&self) -> &'static str {
+        if self.name.ends_with("-Circle") {
+            CIRCLES
+        } else {
+            SQUARES
+        }
+    }
+}
+
+macro_rules! variant {
+    ($name:literal, $path:literal) => {
+        Variant {
+            name: $name,
+            icon: tauri::include_image!($path),
+            png: &AlignedPng(*include_bytes!(concat!("../", $path))).0,
+        }
+    };
+}
+
+// The first entry is the default. Bare color names preserve existing square preferences.
 static COLORS: &[Variant] = &[
-    Variant {
-        name: "Lime",
-        icon: tauri::include_image!("../apps/desktop-ui/public/terminex-lime.png"),
-        png: &AlignedPng(*include_bytes!(
-            "../../apps/desktop-ui/public/terminex-lime.png"
-        ))
-        .0,
-    },
-    Variant {
-        name: "Emerald",
-        icon: tauri::include_image!("../apps/desktop-ui/public/terminex-emerald.png"),
-        png: &AlignedPng(*include_bytes!(
-            "../../apps/desktop-ui/public/terminex-emerald.png"
-        ))
-        .0,
-    },
-    Variant {
-        name: "Marigold",
-        icon: tauri::include_image!("../apps/desktop-ui/public/terminex-marigold.png"),
-        png: &AlignedPng(*include_bytes!(
-            "../../apps/desktop-ui/public/terminex-marigold.png"
-        ))
-        .0,
-    },
-    Variant {
-        name: "Crimson",
-        icon: tauri::include_image!("../apps/desktop-ui/public/terminex-crimson.png"),
-        png: &AlignedPng(*include_bytes!(
-            "../../apps/desktop-ui/public/terminex-crimson.png"
-        ))
-        .0,
-    },
-    Variant {
-        name: "Amethyst",
-        icon: tauri::include_image!("../apps/desktop-ui/public/terminex-amethyst.png"),
-        png: &AlignedPng(*include_bytes!(
-            "../../apps/desktop-ui/public/terminex-amethyst.png"
-        ))
-        .0,
-    },
-    Variant {
-        name: "Graphite",
-        icon: tauri::include_image!("../apps/desktop-ui/public/terminex-graphite.png"),
-        png: &AlignedPng(*include_bytes!(
-            "../../apps/desktop-ui/public/terminex-graphite.png"
-        ))
-        .0,
-    },
+    variant!(
+        "Lime-Circle",
+        "../apps/desktop-ui/public/terminex-lime-circle.png"
+    ),
+    variant!(
+        "Emerald-Circle",
+        "../apps/desktop-ui/public/terminex-emerald-circle.png"
+    ),
+    variant!(
+        "Marigold-Circle",
+        "../apps/desktop-ui/public/terminex-marigold-circle.png"
+    ),
+    variant!(
+        "Crimson-Circle",
+        "../apps/desktop-ui/public/terminex-crimson-circle.png"
+    ),
+    variant!(
+        "Amethyst-Circle",
+        "../apps/desktop-ui/public/terminex-amethyst-circle.png"
+    ),
+    variant!(
+        "Graphite-Circle",
+        "../apps/desktop-ui/public/terminex-graphite-circle.png"
+    ),
+    variant!("Lime", "../apps/desktop-ui/public/terminex-lime.png"),
+    variant!("Emerald", "../apps/desktop-ui/public/terminex-emerald.png"),
+    variant!(
+        "Marigold",
+        "../apps/desktop-ui/public/terminex-marigold.png"
+    ),
+    variant!("Crimson", "../apps/desktop-ui/public/terminex-crimson.png"),
+    variant!(
+        "Amethyst",
+        "../apps/desktop-ui/public/terminex-amethyst.png"
+    ),
+    variant!(
+        "Graphite",
+        "../apps/desktop-ui/public/terminex-graphite.png"
+    ),
 ];
 
 fn find(name: &str) -> Option<&'static Variant> {
@@ -115,7 +134,7 @@ impl AppIcon {
     }
 }
 
-// The original ZIP travels inside the executable, including portable and npm installations.
+// Both original ZIPs travel inside the executable, including portable and npm installations.
 fn write_asset(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if fs::read(path).is_ok_and(|old| old == bytes) {
         return Ok(());
@@ -137,11 +156,15 @@ pub(crate) fn initialize(app: &tauri::AppHandle, data: &Path) -> Option<PathBuf>
         state.apply_to_window(&window.as_ref().window());
     }
     app.manage(state);
-    if let Err(error) = write_asset(&directory.join(PACK_NAME), PACK) {
-        tracing::warn!(%error, "Could not install the icon pack");
-    } else {
-        #[cfg(windows)]
-        update_shortcuts(directory, color.name);
+    for &(name, bytes) in PACKS {
+        if let Err(error) = write_asset(&directory.join(name), bytes) {
+            tracing::warn!(%error, name, "Could not install icon pack");
+        } else {
+            #[cfg(windows)]
+            if name == color.pack_name() {
+                update_shortcuts(directory.clone(), color);
+            }
+        }
     }
     write_asset(&png, color.png).ok().map(|_| png)
 }
@@ -150,7 +173,8 @@ pub(crate) fn initialize(app: &tauri::AppHandle, data: &Path) -> Option<PathBuf>
 mod taskbar;
 
 #[cfg(windows)]
-fn update_shortcuts(directory: PathBuf, color: &'static str) {
+fn update_shortcuts(directory: PathBuf, variant: &'static Variant) {
+    let color = variant.name;
     // Only existing shortcuts pointing at this executable qualify. Never restart Explorer.
     std::thread::spawn(move || {
         let (Ok(exe), Some(root)) = (std::env::current_exe(), std::env::var_os("SystemRoot"))
@@ -170,6 +194,7 @@ fn update_shortcuts(directory: PathBuf, color: &'static str) {
             ])
             .env("TERMINEX_ICON_DIR", &directory)
             .env("TERMINEX_ICON_COLOR", color)
+            .env("TERMINEX_ICON_PACK", variant.pack_name())
             .env("TERMINEX_ICON_TARGET", exe)
             .output();
         let output = match result {
@@ -204,7 +229,9 @@ pub(crate) fn set_icon_color(icon: State<'_, AppIcon>, color: String) -> Result<
 
 #[tauri::command]
 pub(crate) fn show_icon_pack(icon: State<'_, AppIcon>) -> Result<(), String> {
-    write_asset(&icon.directory.join(PACK_NAME), PACK).map_err(|e| e.to_string())?;
+    for &(name, bytes) in PACKS {
+        write_asset(&icon.directory.join(name), bytes).map_err(|e| e.to_string())?;
+    }
     crate::commands::open::open_directory(icon.directory.to_string_lossy().into_owned())
 }
 
@@ -213,26 +240,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn defaults_to_lime_and_applies_each_choice_only_on_restart() {
+    fn defaults_to_circle_lime_and_applies_each_choice_only_on_restart() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("icons");
         let running = AppIcon::load(path.clone());
-        assert_eq!(running.active.name, "Lime");
-        assert_eq!(COLORS.len(), 6);
+        assert_eq!(running.active.name, "Lime-Circle");
+        assert_eq!(COLORS.len(), 12);
         for color in COLORS {
             running.save(color.name).unwrap();
-            assert_eq!(running.active.name, "Lime");
+            assert_eq!(running.active.name, "Lime-Circle");
             let next = AppIcon::load(path.clone());
             assert_eq!(next.active.name, color.name);
             assert_eq!((next.image().width(), next.image().height()), (128, 128));
+            let (_, pack) = PACKS
+                .iter()
+                .find(|(name, _)| *name == color.pack_name())
+                .unwrap();
             for ext in ["png", "ico"] {
                 let name = format!("Terminex-{}.{ext}", color.name);
-                assert!(PACK.windows(name.len()).any(|w| w == name.as_bytes()));
+                assert!(pack.windows(name.len()).any(|w| w == name.as_bytes()));
             }
         }
         assert!(running.save("../bad").is_err());
         assert_eq!(AppIcon::load(path.clone()).active.name, "Graphite");
         fs::write(path.join(CHOICE), "unknown").unwrap();
-        assert_eq!(AppIcon::load(path).active.name, "Lime");
+        assert_eq!(AppIcon::load(path).active.name, "Lime-Circle");
     }
 }

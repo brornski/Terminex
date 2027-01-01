@@ -6,9 +6,9 @@ What this fork adds: pane names that say what the conversation is about, a color
 
 ### Change the Terminex icon
 
-Choose **Settings → Appearance → Icon color**, select one of the six previews, then fully exit and reopen Terminex. Lime is the default. On Windows, the taskbar button, Alt+Tab icon and tray icon match the logo in the app. Terminex refreshes its pinned taskbar, Start menu and desktop shortcuts when the color changes. The executable keeps the default Lime artwork.
+Choose **Settings → Appearance → Icon color**, select one of the 12 previews, then fully exit and reopen Terminex. **Circle Lime** is the default for new profiles. Existing saved colors keep their original square shape. On Windows, the taskbar button, Alt+Tab icon and tray icon match the logo in the app. Terminex refreshes its pinned taskbar, Start menu and desktop shortcuts when the choice changes. The executable keeps the Circle Lime artwork.
 
-Use **Open icon folder** on that screen to find the original [Terminex-Colors.zip](src-tauri/icons/Terminex-Colors.zip). Every desktop download includes the pack with six Windows icons, six full-size PNGs and a taskbar preview.
+Use **Open icon folder** on that screen to find both original packs. Every desktop download includes [Terminex-Circle-Icons.zip](src-tauri/icons/Terminex-Circle-Icons.zip) and [Terminex-Colors.zip](src-tauri/icons/Terminex-Colors.zip). Each pack contains six Windows icons, six full-size PNGs and a preview.
 
 ### Windows download
 
