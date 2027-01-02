@@ -63,7 +63,7 @@ reqwest = { version = "0.13.4", default-features = false, features = [
     "socks",
 ] }
 rusqlite = { version = "0.40.1", features = ["bundled"] }
-russh = { version = "0.61.2", optional = true, default-features = false, features = ["aws-lc-rs", "rsa"] }
+russh = { version = "0.65.1", optional = true, default-features = false, features = ["aws-lc-rs", "rsa"] }
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
