@@ -28,9 +28,9 @@ Changes take effect right away and carry over to the next launch. If your system
 
 ### Change the Terminex icon
 
-**Crimson** with a white logo is the default for new profiles. Updates preserve saved icon choices. Open **Settings → Appearance → Icon color** to see the current 12 designs, including Maroon, Orange, Blue, Navy, Pink and Transparent. Expand **Legacy** to find all 12 silver circle and square icons.
+**Graphite Circle** with a silver logo is the default for new profiles. Updates preserve your saved icon choice. Under **Settings → Appearance → Icon color**, choose from 12 white designs or expand **Legacy** for 12 silver designs. Select **Circle → Graphite** to return to the default icon.
 
-A prompt confirms your selection. Select **Got it**, then fully exit and reopen Terminex when you are ready. Closing to the tray keeps the app running. On Windows, the taskbar, Alt+Tab and tray match the app logo after restart. The executable keeps the default Crimson artwork.
+A prompt confirms your selection. Select **Got it**, then fully exit and reopen Terminex when you are ready. Closing to the tray keeps the app running. On Windows, the taskbar, Alt+Tab and tray match the app logo after restart. The executable keeps the default Graphite Circle artwork.
 
 **Open icon folder** gives you the original packs. All three are also included in every Windows download.
 

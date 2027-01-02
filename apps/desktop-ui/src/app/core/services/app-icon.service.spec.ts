@@ -11,27 +11,29 @@ describe('Terminex icon color', () => {
     vi.mocked(invoke).mockReset();
   });
 
-  it('keeps the active artwork until restart and resets to the new Crimson icon', async () => {
+  it('keeps the active artwork until restart and resets to the silver Graphite circle', async () => {
     const current = new AppIconService();
-    expect(current.active()).toBe('White-Crimson');
-    expect(current.path(current.active())).toBe('terminex-white-crimson.png');
+    expect(current.active()).toBe('Graphite-Circle');
+    expect(current.path(current.active())).toBe('terminex-graphite-circle.png');
+    expect(current.legacySelected()).toBe(true);
+    expect(current.label(current.active())).toBe('Legacy Circle Graphite');
     expect(current.legacyGroups.map(group => group.shape)).toEqual(['Circle', 'Square']);
     expect(await current.select('Crimson')).toBe(true);
     expect(current.pending()).toBe(true);
-    expect(current.active()).toBe('White-Crimson');
+    expect(current.active()).toBe('Graphite-Circle');
     const next = new AppIconService();
     expect(next.path(next.active())).toBe('terminex-crimson.png');
     expect(next.pending()).toBe(false);
     expect(await next.reset()).toBe(true);
-    expect(new AppIconService().selected()).toBe('White-Crimson');
+    expect(new AppIconService().selected()).toBe('Graphite-Circle');
   });
 
   it('only requests a restart when a new saved choice differs from the running icon', async () => {
     const current = new AppIconService();
-    expect(await current.select('White-Crimson')).toBe(false);
+    expect(await current.select('Graphite-Circle')).toBe(false);
     expect(await current.select('Lime-Circle')).toBe(true);
     expect(await current.select('Lime-Circle')).toBe(false);
-    expect(await current.select('White-Crimson')).toBe(false);
+    expect(await current.select('Graphite-Circle')).toBe(false);
     expect(current.pending()).toBe(false);
     expect(await current.reset()).toBe(false);
   });
@@ -60,7 +62,7 @@ describe('Terminex icon color', () => {
     }
     expect(ids.size).toBe(24);
     localStorage.setItem('terminex.iconColor', 'unknown');
-    expect(new AppIconService().active()).toBe('White-Crimson');
+    expect(new AppIconService().active()).toBe('Graphite-Circle');
   });
 
   it('caches the next launch icon only after a successful desktop save', async () => {

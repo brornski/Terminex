@@ -75,7 +75,8 @@ try {
   await page.goto(url);
   await start.waitFor();
   assert.equal(await start.evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(13, 21, 30)');
-  assert.equal(await start.locator('img').getAttribute('src'), 'terminex-white-crimson.png');
+  assert.equal(await start.locator('img').getAttribute('src'), 'terminex-graphite-circle.png');
+  assert.equal(await page.locator('link[rel=icon]').getAttribute('href'), 'terminex-graphite-circle.png');
   await start.locator('img').evaluate(img => img.decode());
   assert.equal(await retry.isVisible(), false);
   if (process.env.TERMINEX_SCREENSHOTS) {

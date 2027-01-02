@@ -10,7 +10,7 @@ const SILVER = ['Lime', 'Emerald', 'Marigold', 'Crimson', 'Amethyst', 'Graphite'
 type LegacyColor = (typeof SILVER)[number];
 // Keep both legacy IDs readable so saved choices survive the update.
 type IconChoice = `White-${(typeof COLORS)[number]}` | LegacyColor | `${LegacyColor}-Circle`;
-const DEFAULT_COLOR: IconChoice = 'White-Crimson';
+const DEFAULT_COLOR: IconChoice = 'Graphite-Circle';
 const ICON_KEY = 'terminex.iconColor';
 
 @Injectable({ providedIn: 'root' })

@@ -6,6 +6,9 @@ const favicon = readFileSync(new URL('../apps/desktop-ui/public/favicon.ico', im
 const exe = readFileSync(new URL('../src-tauri/target/release/termexo.exe', import.meta.url));
 
 if (!icon.equals(favicon)) throw new Error('The favicon and the Windows icon differ.');
+const defaultPng = readFileSync(new URL('../apps/desktop-ui/public/terminex-graphite-circle.png', import.meta.url));
+const packagedPng = readFileSync(new URL('../src-tauri/icons/128x128.png', import.meta.url));
+if (!packagedPng.equals(defaultPng)) throw new Error('The packaged icon must match Graphite Circle.');
 const count = icon.readUInt16LE(4);
 if (icon.readUInt32LE(0) !== 0x00010000 || !count) throw new Error('Invalid Windows icon.');
 

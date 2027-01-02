@@ -1,6 +1,10 @@
 fn main() {
     #[cfg(feature = "desktop")]
-    tauri_build::build();
+    {
+        // Recompile the Windows resource when only the packaging artwork changes.
+        println!("cargo:rerun-if-changed=icons/icon.ico");
+        tauri_build::build();
+    }
     #[cfg(not(feature = "desktop"))]
     embed_workbench();
 }
